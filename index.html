@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch'r</title>
+<meta name="theme-color">
+<link rel="icon" type="image/svg+xml">
+<link rel="apple-touch-icon">
+<style>
+  /* change the brand here */
+  :root {
+    --paper: #FAF6EE;
+    --surface: #FFFFFF;
+    --ink: #1F2A24;
+    --muted: #5B6560;
+    --rule: #E5DFD2;
+    --leaf: #2C7A4B;
+    --on-leaf: var(--surface);
+    --wash: #E3F0E6;
+    --wash-ink: #1D4A31;
+    --good: var(--leaf);
+    --brick: #A83E2C;
+    --focus: var(--leaf);
+    --font: system-ui, sans-serif;
+    --wordmark: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+    --radius-control: .5rem;
+    --radius-card: .875rem;
+    --radius-chip: .375rem;
+    --tile-radius: 14;
+    --space-1: .25rem;
+    --space-2: .5rem;
+    --space-3: .75rem;
+    --space-4: 1rem;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+  .wrap, main, #message, #signIn { width: min(100% - 2rem, 54rem); margin-inline: auto; }
+  .wrap, nav, .actions, .row, .filters, .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+  .wrap, .head, .row { justify-content: space-between; }
+  .wrap { padding-block: var(--space-3); }
+  .brand { display: inline-flex; align-items: center; gap: var(--space-2); font: 800 1.375rem/1.1 var(--wordmark); letter-spacing: -.04em; }
+  .brand svg { flex: none; }
+  #signIn { max-width: 26rem; }
+  #signIn .brand { font-size: 1.875rem; }
+  #signIn h1 { margin-top: var(--space-4); font-size: 1.2rem; }
+  main { padding-bottom: 4rem; }
+  button, input, select { font: inherit; font-variant-numeric: inherit; color: inherit; border: 1px solid var(--muted); background: var(--surface); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); }
+  button, input, select, a, summary, .check, .candidate label { min-height: 44px; }
+  a, button, summary, .candidate label { min-width: 44px; }
+  a { display: inline-flex; align-items: center; max-width: 100%; color: var(--wash-ink); text-underline-offset: .15em; }
+  nav a { padding: var(--space-2) var(--space-3); color: var(--ink); border-radius: var(--radius-control); text-decoration: none; }
+  nav a[aria-current], button[aria-pressed=true] { color: var(--wash-ink); background: var(--wash); font-weight: 700; }
+  button, summary, .check { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  h1:focus, h2:focus, [tabindex="-1"]:focus { outline: none; }
+  .actions > * { margin-top: 0; margin-bottom: 0; }
+  .control > :empty { display: none; }
+  .control { display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; min-width: 0; gap: var(--space-1); }
+  .reply:not(:empty) { max-width: 36rem; padding: var(--space-1) 0; }
+  button + .reply[data-variant=working] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .reply[data-variant=failed], p[role=alert] { color: var(--brick); }
+  .reply[data-variant=done], .receipt { color: var(--good); }
+  summary .receipt { display: block; }
+  fieldset { min-inline-size: 0; }
+  button { max-width: 100%; color: var(--ink); font-weight: 600; }
+  a.primary { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); font-weight: 600; text-decoration: none; }
+  button.primary, a.primary { color: var(--on-leaf); border-color: var(--leaf); background: var(--leaf); }
+  button.destructive { color: var(--brick); border-color: var(--brick); }
+  button:enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
+  button:disabled { opacity: 1; color: var(--muted); border-color: var(--muted); border-style: dashed; background: var(--paper); cursor: default; }
+  input:disabled, select:disabled { opacity: 1; color: var(--muted); background-color: var(--paper); }
+  button[aria-busy=true] { cursor: progress; }
+  input:not([type=checkbox]), select { width: 100%; min-width: 0; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  label { display: block; margin-top: var(--space-3); }
+  .check, .candidate { display: flex; align-items: center; gap: var(--space-2); }
+  label.check, .candidate label { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 44px; margin: 0; cursor: pointer; }
+  .candidate label { flex: 1; }
+  input[type=checkbox] { accent-color: var(--leaf); width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; }
+  input[type=checkbox] { flex: none; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 1.65rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1rem; }
+  .card, .findpanel, .histpanel, .findshop { min-width: 0; margin: var(--space-4) 0; border: 1px solid var(--rule); border-radius: var(--radius-card); padding: var(--space-4); background: var(--surface); }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .pill { display: inline-block; width: fit-content; color: var(--muted); background: var(--paper); padding: .125rem var(--space-2); border-radius: var(--radius-chip); font-size: .875rem; font-weight: 600; }
+  .buyable, .preorder { color: var(--wash-ink); background: var(--wash); }
+  .unknown, .stale, .warnline, #healthNav.attention { color: var(--brick); }
+  #statusBar { background: var(--wash); color: var(--wash-ink); }
+  #statusBar .reply[data-variant=done] { color: var(--wash-ink); }
+  #statusBar.warning { border-color: var(--brick); background: var(--surface); color: var(--ink); }
+  #summary { flex: 1 1 12rem; }
+  #updated { margin: 0 0 var(--space-4); }
+  #message:not(:empty) { padding-block: var(--space-2); }
+  .name { font-weight: 600; }
+  .actions, .filters, .shop, .detail p + p { margin-top: var(--space-2); }
+  .group { margin-top: var(--space-4); }
+  .group h2, .group h3 { margin-bottom: var(--space-1); }
+  .rows { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-card); }
+  .entry, .watch { display: block; padding: var(--space-3); }
+  .rows { overflow: hidden; }
+  .entry { color: inherit; text-decoration: none; border-radius: 0; }
+  .entry:focus-visible { outline-offset: -3px; }
+  .entry:hover, summary:hover { background: var(--paper); }
+  .entry + .entry, .watch + .watch, .shop + .shop, li + li { border-top: 1px solid var(--rule); }
+  summary { padding: var(--space-3) 0; }
+  summary .pill { margin-inline: var(--space-1); }
+  .detail { padding: var(--space-2) 0; }
+  ol { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+  li { padding: var(--space-2) 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 43rem) {
+    nav { order: 1; flex: 1 0 100%; gap: var(--space-1); }
+    nav a { padding-inline: var(--space-2); }
+  }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="net" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-opacity="1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M26.2 21 C28.2 40 44 58 53 55 C60 52 59 30 55.8 9"/>
+      <path d="M38 22.5 C41 37 46 49 53 55"/>
+      <path d="M31 38 C39 43.5 50 41 57.5 32"/>
+      <path d="M26.2 21 A16 6.5 -22 1 1 55.8 9 A16 6.5 -22 1 1 26.2 21 Z"/>
+      <path d="M26.2 21 L5 59"/>
+    </g>
+  </symbol>
+</svg>
+<script>
+{
+  const palette = getComputedStyle(document.documentElement);
+  const token = name => palette.getPropertyValue(name).trim();
+  document.querySelector('meta[name="theme-color"]').content = token("--paper");
+  const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" color="${token("--on-leaf")}"><rect width="64" height="64" rx="${token("--tile-radius")}" fill="${token("--leaf")}"/><g transform="translate(5 5) scale(.84375)">${document.getElementById("net").innerHTML}</g></svg>`;
+  const icon = "data:image/svg+xml," + encodeURIComponent(tile);
+  for (const link of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) link.href = icon;
+}
+</script>
+<header><div class="wrap">
+  <div class="brand"><svg width="24" height="24" aria-hidden="true"><use href="#net"/></svg>Catch'r</div>
+  <nav id="session" aria-label="Main navigation" hidden>
+    <a href="#/products">Products</a><a href="#/alerts">Alerts</a>
+    <a href="#/shops">Search list</a><a id="healthNav" href="#/health">Health</a>
+  </nav>
+  <button id="signOut" hidden>Sign out</button>
+</div></header>
+<div id="message" role="status">Checking your sign-in…</div>
+<form id="signIn" class="card" hidden>
+  <div class="brand"><svg width="40" height="40" aria-hidden="true"><use href="#net"/></svg>Catch'r</div>
+  <p>Catch the drop.</p>
+  <h1 tabindex="-1">Sign in</h1><p id="authReason"></p>
+  <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+  <div class="actions"><button id="login" class="primary">Sign in</button></div>
+</form>
+
+<main id="app" hidden>
+  <div class="card row" id="statusBar">
+    <div id="summary"><span id="barText">Loading…</span> <a id="healthLink" href="#/health" hidden>View Health</a></div>
+    <div><button class="primary" id="checkNow">Check now</button><p class="muted">Check all active pages now, including other products.</p></div>
+  </div>
+  <p id="updated" class="muted"></p>
+  <div id="loading" role="status">Loading your watches…</div><div id="readFailure"></div>
+  <section id="productsScreen" hidden>
+    <div class="head"><h1>Products</h1><button class="primary" id="newProduct">New product</button></div>
+    <div id="newProductSlot"></div>
+    <div id="needs"></div>
+    <div class="card">
+      <label for="productQuery">Search products and watches</label><input type="search" id="productQuery" aria-describedby="queryHint"><p class="muted" id="queryHint">Product searches understand UPC and ETB as well as their full names.</p>
+      <div id="filters" class="filters" role="group" aria-label="Filter by collection"></div>
+    </div>
+    <div id="productList"></div>
+    <section class="group" id="otherGroup"><div class="head"><h2>Other watches</h2>
+      <button id="addOther">Add other watch</button></div>
+      <div id="otherSlot"></div><div id="otherList"></div>
+    </section>
+  </section>
+  <section id="detailScreen" hidden>
+    <a href="#/products">‹ Products</a>
+    <div id="detailHeader"></div><div id="editProductSlot"></div>
+    <div id="productAlerts"></div>
+    <div id="found"></div>
+    <section id="pagesSection" class="card">
+      <h2>Pages watched</h2>
+      <div id="pageActions" class="actions"></div><div id="editorSlot"></div><div id="finderSlot"></div>
+      <div id="watchList"></div>
+    </section>
+    <section id="activitySection" class="card"><h2>Alerts and history</h2><div id="activity"></div></section>
+  </section>
+  <section id="alertsScreen" hidden><h1>Latest stock and automatic-search alerts</h1><p class="muted">Send time is when the first alert service accepted the message. Arrival on your phone can take longer.</p><div id="currentAlerts"></div><div id="alerts" class="card"></div></section>
+  <section id="shopsScreen" hidden>
+    <h1>Search list</h1><p id="searchSummary">Loading search progress…</p>
+    <p>Automatic searches run hourly. Large shops can take several runs. Adding a shop here includes it in product searches. To watch one page for stock, use Add shop page on the product.</p>
+    <div class="card">
+    <form id="shopForm">
+      <label for="shopAddress">Shop home page or product page address</label>
+      <input id="shopAddress" placeholder="e.g. www.shop.co.uk" required>
+      <div class="actions"><button class="primary" id="addToList">Add to Search list</button></div>
+    </form>
+
+    <div id="shopList">Loading your Search list…</div>
+    </div>
+  </section>
+  <section id="healthScreen" hidden><h1>Health</h1>
+    <p id="healthSearchSummary">Loading search progress…</p>
+    <section class="card"><h2>Checker</h2><p id="checker"></p><p id="reads"></p><div id="removedPages"></div></section>
+    <section class="card"><h2>Monitoring</h2><p id="monitoring" style="white-space: pre-line">Loading monitoring details…</p></section>
+    <section class="card"><h2>Check history</h2>
+      <label for="readWindow">Show checks from</label>
+      <select id="readWindow"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option></select>
+      <div id="readReport"></div>
+      <p class="muted">Each wait ends at a successful read in this period. Failed reads don't end the wait. Pauses can make it longer. When a shop refuses checks, the checker records a failed read at each due time without contacting the shop again during the pause.</p>
+    </section>
+    <section class="card"><h2>Alert routes</h2><p id="routeStatus"></p><p id="deliveryProblems"></p></section>
+    <section class="card"><h2>Reading a shop page</h2><p>“Sold out” means the check worked and the shop says it cannot be bought. “Check failed” means the page could not be read.</p></section>
+  </section>
+</main>
+<template id="productTemplate"><form id="productForm" class="card">
+    <div class="name" id="productTitle">New product</div>
+    <label for="pname">Product name</label><input id="pname" placeholder="e.g. 30th Celebration UPC Night" required>
+    <label for="pceiling">Most you will pay, at any shop (£)</label><input id="pceiling" type="number" step="0.01" min="0.01" required>
+    <label for="prrp">Official UK price (RRP), optional (£)</label><input id="prrp" type="number" step="0.01" min="0.01">
+    <label for="pcollection">Collection (optional)</label><input id="pcollection" list="collections"><datalist id="collections"></datalist>
+    <div id="pMatching" hidden>
+      <label for="pbarcode">Barcode (optional, 8 to 14 digits)</label>
+      <input id="pbarcode" inputmode="numeric" pattern="[0-9]{8,14}" autocomplete="off">
+      <div id="barcodeChoices"></div>
+      <label class="check"><input type="checkbox" id="pauto" aria-describedby="pautoHelp">Watch exact matches automatically</label>
+      <p id="pautoHelp" class="muted">We’ll add up to 20 matching pages from your Search list with this product’s price limit and check frequency.</p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="pSave">Create product</button>
+      <button type="button" id="pCancel">Cancel</button>
+    </div>
+  </form></template>
+<template id="watchTemplate"><form id="editor" class="card">
+    <div class="name" id="editorTitle">Add a shop page</div>
+    <label for="kind">What to watch</label>
+    <select id="kind">
+      <option value="product">One product page</option>
+      <option value="range">A shop's range page (alert on new matching products)</option>
+    </select>
+    <p class="muted">Choose a range to watch for new listings on the first page of a shop category.</p>
+    <label for="url" id="urlLabel">Product page address</label><input id="url" type="url" placeholder="https://…" required>
+    <div id="rangeFields" hidden>
+      <label for="keywords">Words the product name must contain</label><input id="keywords" placeholder="e.g. 30th celebration">
+      <p class="muted">Only the first page of the range is read. A product must contain all the words, in any order. The first check just records what is already there; after that you get one alert per new match, and each match is watched automatically.</p>
+    </div>
+    <div id="ownTerms" hidden>
+      <label for="name">Name</label><input id="name" placeholder="e.g. 30th Celebration UPC Night">
+      <label for="ceiling" id="ceilingLabel">Most you will pay (£)</label><input id="ceiling" type="number" step="0.01" min="0.01">
+    </div>
+    <label for="delivery">Delivery to add (£)</label><input id="delivery" type="number" step="0.01" min="0" value="0">
+    <label for="reader" id="readerLabel">How to read this shop</label>
+    <select id="reader">
+      <option value="">Automatic</option>
+      <option value="shopify">Shopify shop</option>
+      <option value="bigcommerce">BigCommerce shop</option>
+      <option value="woocommerce">WooCommerce shop</option>
+      <option value="imperial">Imperial Games shop</option>
+      <option value="generic">Standard page data</option>
+    </select>
+    <p id="readerHint" class="muted">Leave this on Automatic unless a test fails.</p>
+    <p id="testHint" class="muted">Test reads the price and stock without saving or sending an alert.</p>
+    <div class="actions">
+      <button type="button" id="testPage">Test this page</button>
+      <button class="primary" id="save">Add page</button>
+      <button type="button" id="cancel">Cancel</button>
+    </div>
+
+  </form></template>
+<script>
+// The web host lets browsers keep an old copy of this page for a while. Ask for
+// the current version number (never cached) and reload once if this copy is old.
+const BUILD = "1797381250";
+if (BUILD !== "dev") fetch("version.txt?" + Date.now(), { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((latest) => {
+  latest = latest.trim();
+  if (/^\d+$/.test(latest) && latest !== BUILD && sessionStorage.getItem("reloadedFor") !== latest) {
+    sessionStorage.setItem("reloadedFor", latest);
+    location.replace(location.pathname + "?v=" + latest);
+  }
+}).catch(() => {});
+</script>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=1797381250";
+import { alertAction, watchingSummary, barcodeChoices, readTotals, gapLine, parseRoute, needsYou, collectionGroups, productStatus, watchStatus, readCounts, monitoringText, statusBar, compareRrp, productLimit, groupWatches, shopRow, productEdit, describeShop, lastShopSearch, searchSummary, rowsForSelected, describeCheck, describeAlert, actionMessage, checkResult, priorityResult, pageSaved, previewMessage, matchesProduct, nextCheck, watchEdit, orderedPages, mergedAlerts, deleteQuestion, findSummary, CLOSE_HEADING, shopLine, pageSummary, alertProblemLine, alertBanner, routeSummary, readingMethod, formatWhen, STATE_LABEL } from "./logic.js?v=1797381250";
+
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const money = value => "£" + Number(value).toFixed(2);
+const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "Shop page"; } };
+let products = [], watches = [], finds = [], routes = null, lastRun = null, checkerError = false;
+let recent = { status: "Loading…", rows: [] }, lastUpdate = null, loadError = "";
+let collection, query = "", shopDraft = "", readVersion = 0, activityVersion = 0;
+let route = parseRoute(globalThis.location?.hash);
+const histories = new Map(), expanded = new Set(), finders = new Map();
+const activityByProduct = new Map();
+let report = null, reportVersion = 0;
+// Each route owns its open editors. Keep both the field values and the mounted
+// form so an iPhone keyboard, selection or in-flight page test survives refresh.
+const drafts = new Map();
+const routeKey = () => route.page + "/" + (route.id || "");
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+const line = (text, className = "") => el("p", { textContent: text, className });
+const heading = (level, text) => el("h" + level, { textContent: text, ...(level === 1 ? { tabIndex: -1 } : {}) });
+const button = (text, action, className = "") => {
+  const b = el("button", { type: "button", textContent: text, className });
+  if (action) b.onclick = () => action(b);
+  return b;
+};
+// Keep action state independently of the buttons rebuilt by a data refresh.
+let feedback = new Map(), receipts = new Map(), focusHeading = true;
+function bindControl(key, source, options = {}) {
+  const state = options.state || feedback.get(key) || {};
+  if (!options.state) feedback.set(key, state);
+  const output = el("div", { className: "reply", role: "status" });
+  const target = options.label ? el("label", { className: "check", htmlFor: source.id }, source, options.label) : source;
+  const wrap = el("div", { className: "control" }, target, output);
+  const label = source.textContent;
+  const checkbox = source.type === "checkbox";
+  source.feedback = state;
+  state.paint = () => {
+    const m = state.message;
+    source.disabled = Boolean(options.disabled || m?.variant === "working");
+    source.setAttribute("aria-busy", String(m?.variant === "working"));
+    if (!checkbox) source.textContent = m?.variant === "working" ? m.text : label;
+    if (checkbox && m?.variant === "working") source.checked = state.requested;
+    output.role = m?.role || "status";
+    output.dataset.variant = m?.variant || "";
+    if (state.confirming) {
+      const yes = button("Delete", () => { state.confirming = false; return options.remove(source); }, "destructive");
+      yes.dataset.confirm = "yes";
+      const cancel = button("Cancel", () => { state.confirming = false; state.message = null; state.paint(); source.focus(); });
+      output.replaceChildren(line(options.question), yes, " ", cancel);
+    } else output.textContent = m?.text || "";
+  };
+  if (options.remove) {
+    source.className = "destructive";
+    source.onclick = () => {
+      state.confirming = true;
+      state.paint();
+      output.lastElementChild.focus();
+    };
+  }
+  state.paint();
+  return wrap;
+}
+function bindMounted(source) {
+  const parent = source.parentNode, after = source.nextSibling;
+  parent.insertBefore(bindControl(null, source, { state: {} }), after);
+}
+function say(source, action, variant, words) {
+  const state = source.feedback;
+  state.message = actionMessage(action, variant, words);
+  state.paint();
+  return state.message.text;
+}
+class ActionProblem extends Error {}
+// Reads can fail either with a Supabase error result or a rejected request.
+async function readResult(query) {
+  try { return await query; } catch (error) { return { error }; }
+}
+function checked(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+async function perform(source, action, work) {
+  if (source.feedback.message?.variant === "working") return false;
+  say(source, action, "working");
+  try {
+    const words = await work();
+    say(source, action, "done", words);
+    return true;
+  } catch (error) {
+    say(source, action, "failed", error instanceof ActionProblem ? error.message : undefined);
+    if (action !== "signIn") await checkExpiredSession(error);
+    return false;
+  }
+}
+// A successful deletion or a closed form leaves a receipt in its original list or slot.
+function remember(slot, id, source, index = 0, prefix = "") {
+  receipts.set(slot + "/" + id, { slot, id, index, text: prefix + source.feedback.message.text });
+}
+function withReceipts(slot, nodes) {
+  for (const item of receipts.values()) if (item.slot === slot) {
+    nodes.splice(Math.min(item.index, nodes.length), 0, el("p", { className: "reply receipt", role: "status", textContent: item.text }));
+  }
+  return nodes;
+}
+function retryPanel(words, retry) {
+  const again = button("Try again", async b => {
+    b.disabled = true; b.textContent = "Loading…";
+    try { await retry(); } finally { b.disabled = false; b.textContent = "Try again"; }
+  });
+  return el("div", {}, el("p", { role: "alert", textContent: words }), again);
+}
+function external(url, label) {
+  const link = el("a", { textContent: label, target: "_blank", rel: "noopener" });
+  try { if (["https:", "http:"].includes(new URL(url).protocol)) link.href = url; } catch { /* keep the label */ }
+  return link;
+}
+const pill = ([kind, text]) => el("span", { className: "pill " + kind, textContent: text });
+function replaceRegion(id, children, background = false) {
+  const node = $(id);
+  const active = document.activeElement;
+  const focused = active && node.contains(active);
+  // Keep a focused input mounted. For links and buttons, update the data but
+  // return focus to the same item's control, even if list ordering has changed.
+  if (background && focused && active.matches("input:not([type=checkbox]),select,textarea")) return;
+  const key = control => [
+    control.closest("[data-item]")?.dataset.item, control.dataset.confirm, control.tagName, control.id,
+    control.getAttribute("href") || control.getAttribute("aria-label") ||
+      (control.tagName === "SUMMARY" ? "summary" : control.textContent)
+  ].join("|");
+  const previous = focused && key(active);
+  node.replaceChildren(...children());
+  if (previous) {
+    const next = [...node.querySelectorAll("a,button,input,select,summary,[tabindex]")].find(control => key(control) === previous);
+    next?.focus({ preventScroll: true });
+  }
+}
+
+function watchCard(w, product) {
+  const host = hostOf(w.url), range = w.kind === "range";
+  const badge = watchStatus(w), status = shopLine(w), problem = alertProblemLine(w);
+  const currentOffer = ["buyable", "preorder", "over"].includes(badge[0]);
+  const price = w.price == null ? "Price unknown" : (currentOffer ? "" : "Last seen ") + money(w.price) + " delivered";
+  const comparison = compareRrp(w.price, product?.rrp);
+  const detail = el("div", { className: "detail" },
+    line(status || (w.paused ? "Checking is paused." : "Waiting for the first check.")),
+    line(range ? "Range watch · first page only · words: “" + w.keywords + "”" : "Reading method: " + readingMethod(w.reader), "muted"),
+    line("Last check: " + (w.checked_at ? formatWhen(w.checked_at) : "never"), "muted"),
+    ...(!product ? [line("Your limit " + money(w.ceiling))] : []),
+    ...(problem ? [line(problem, "warnline")] : []),
+    el("div", { className: "actions" }, external(w.url, "Open page"),
+      bindControl("pause/" + w.id, button(w.paused ? "Resume" : "Pause", b => updateWatch(b, w))),
+      button("History", () => toggleHistory(w)), button("Edit", () => openEditor("watch", product, w)),
+      bindControl("delete/" + w.id, button(product ? "Remove" : "Delete"), { question: deleteQuestion("deletePage", w.url),
+        remove: b => removeWatch(b, w) })),
+    line(w.paused ? "Resume restarts checks and alerts for this page." : "Pause stops checks and alerts for this page until you resume it.", "muted"),
+    ...(histories.has(w.id) ? [historyPanel(w, histories.get(w.id))] : []));
+  const gap = pageGap(w.id);
+  if (!gap.includes("Target missed")) detail.append(line("Last 24 hours · " + gap, "muted"));
+  const saved = receipts.get("watch/" + w.id);
+  const row = el("details", { className: "watch", open: expanded.has(w.id) },
+    el("summary", {}, el("strong", { textContent: host }), range ? " · Range watch " : " ", pill(badge),
+      ...(w.automatic ? [" ", el("small", { className: "muted", textContent: "Added automatically" })] : []),
+      ...(range ? [] : [line([price, comparison].filter(Boolean).join(" · "), "muted")]),
+      // Keep the row quiet: the wait between checks shows here only when a target was missed.
+      ...(gap.includes("Target missed") ? [line("Last 24 hours · " + gap, "muted")] : []),
+      ...(saved ? [el("span", { className: "receipt", role: "status", textContent: saved.text })] : [])), detail);
+  row.dataset.item = w.id;
+  row.ontoggle = () => { if (row.isConnected) row.open ? expanded.add(w.id) : expanded.delete(w.id); };
+  return row;
+}
+function historyPanel(w, h) {
+  return el("div", { className: "histpanel", role: "region", ariaLabel: "History for " + w.name },
+    el("div", { className: "name", textContent: "Last 20 changes" }),
+    el("div", { className: "muted", role: h.failed ? "alert" : "status", textContent: h.status }),
+    ...(h.failed ? [button("Try again", async () => { await fetchHistory(w, h); render(); })] : []),
+    ...(h.rows && h.rows.length ? [el("ol", {}, ...h.rows.map((r) => el("li", { textContent: describeCheck(r) })))] : []),
+    el("div", { className: "actions" }, button("Close", () => { histories.delete(w.id); render(); })));
+}
+
+async function fetchHistory(w, h) {
+  const request = h.request = (h.request || 0) + 1;
+  const { data, error } = await readResult(db.from("checks").select("at,state,price,detail,alerted,restock_id,send_number,since_previous_ok_seconds").eq("watch_id", w.id).order("at", { ascending: false }).limit(20));
+  if (h.request !== request) return;
+  if (error) { h.failed = true; h.status = "Could not load this page’s history."; return; }
+  h.failed = false;
+  h.rows = data;
+  h.status = data.length ? "" : "No changes recorded yet. A change is recorded when the state or price changes.";
+}
+
+async function toggleHistory(w) {
+  if (histories.has(w.id)) { histories.delete(w.id); return render(); }
+  const h = { rows: null, status: "Loading…" };
+  histories.set(w.id, h);
+  render();
+  await fetchHistory(w, h);
+  render();
+}
+
+async function loadAlerts(version) {
+  const [stock, automatic] = await Promise.all([
+    db.from("checks").select("watch_id,at,state,price,since_previous_ok_seconds,restock_id,send_number,detected_at,ntfy_accepted_at,telegram_accepted_at").eq("alerted", true).order("at", { ascending: false }).limit(10),
+    db.from("product_finds").select("title,shop,url,alerted_at").not("alerted_at", "is", null).order("alerted_at", { ascending: false }).limit(10)
+  ].map(readResult));
+  if (version !== readVersion) return;
+  if (stock.error || automatic.error) {
+    recent = { ...recent, failed: true, status: "Could not load the latest alerts." };
+    return;
+  }
+  const rows = mergedAlerts(stock.data, automatic.data);
+  recent = { rows, status: rows.length ? "" : "No alerts yet. Stock alerts and new listings from automatic searches will appear here." };
+}
+
+// Show one card per restock, even when its last send has scrolled off the
+// ten most recent alerts. Opening a page or the shop never acknowledges it.
+function currentAlerts(pages) {
+  const open = pages.filter(w => w.restocks?.sends && (!w.restocks.closed || w.restocks.retry_sold));
+  return open.map(w => {
+    const cycle = w.restocks;
+    const card = el("section", { className: "card" },
+      heading(2, w.name + " at " + hostOf(w.url)),
+      line(cycle.last_buy_at ? "Stock alert · " + formatWhen(cycle.last_buy_at) : "Stock alert"),
+      line(shopLine(w) || "Checking is paused."));
+    card.dataset.item = cycle.id;
+    const actions = el("div", { className: "actions" });
+    const action = alertAction(w);
+    if (action) {
+      const link = external(action.url, action.label);
+      link.className = "primary";
+      actions.append(link);
+    }
+    card.append(actions);
+    if (cycle.seen_at) card.append(line("Seen. No more alerts for this restock.", "muted"));
+    else actions.append(bindControl("ack/" + cycle.id, button("I have seen this", async b => {
+      const ok = await perform(b, "acknowledge", async () => {
+        const data = checked(await db.functions.invoke("check?test=ack", { body: { restock: cycle.id } }));
+        if (!data?.acknowledged) return "This alert has ended. Refreshing the list.";
+        cycle.seen_at = new Date().toISOString();
+      });
+      if (ok) await load();
+    })));
+    if (!cycle.seen_at) card.append(line("“I have seen this” stops reminders and the sold-out message for this restock.", "muted"));
+    return card;
+  });
+}
+
+function renderAlerts(background) {
+  replaceRegion("currentAlerts", () => currentAlerts(watches), background);
+  const name = id => { const w = watches.find(x => x.id === id); return w ? w.name + " at " + hostOf(w.url) : "A deleted watch"; };
+  replaceRegion("alerts", () => [
+    ...(recent.failed ? [retryPanel(recent.status, () => load())] : recent.status ? [line(recent.status)] : []),
+    el("ol", {}, ...recent.rows.map(r => el("li", {}, el("strong", { textContent: r.kind }),
+      ...(r.kind === "Stock alert" ? [line(describeAlert(r, name))] : [line(formatWhen(r.at) + " · " + r.shop), external(r.url, r.title)]))))
+  ], background);
+}
+
+function foundList(product) {
+  const rows = finds.filter(f => f.product_id === product.id);
+  const offers = rows.map((f, index) => {
+    const key = "find/" + f.id;
+    async function resolve(source, watch) {
+      const view = receipts;
+      add.disabled = dismiss.disabled = true;
+      const ok = await perform(source, watch ? "watchFind" : "dismiss", async () => {
+        const data = checked(watch ? await db.rpc("watch_find", { p_find: f.id }) :
+          await db.from("product_finds").update({ status: "dismissed" }).eq("id", f.id).eq("status", "new").select("id"));
+        if (!(watch ? data : data.length)) return "This find was already handled. The list has been refreshed.";
+      });
+      if (ok) {
+        finds = finds.filter(item => item.id !== f.id);
+        if (view === receipts) {
+          remember("found", f.id, source, index, f.title + " · ");
+          render();
+        }
+        await load();
+      } else { add.disabled = dismiss.disabled = false; if (view === receipts) render(); }
+    }
+    const add = button("Watch this", b => resolve(b, true), "primary");
+    const dismiss = button("Not this", b => resolve(b, false), "destructive");
+    const state = STATE_LABEL[f.state];
+    const details = [f.price == null ? null : money(f.price), state,
+      f.accessory ? "Probably an accessory" : null,
+      f.cap_reached ? "20 pages already added automatically. You can still watch this one." : null].filter(Boolean);
+    const offer = el("div", { className: "findshop" },
+      el("strong", { textContent: f.shop }),
+      el("div", {}, external(f.url, f.title)),
+      ...(details.length ? [el("div", { className: "muted", textContent: details.join(" · ") })] : []),
+      el("div", { className: "actions" },
+        bindControl(key + "/add", add, { disabled: feedback.get(key + "/dismiss")?.message?.variant === "working" }),
+        bindControl(key + "/dismiss", dismiss, { disabled: feedback.get(key + "/add")?.message?.variant === "working" })));
+    offer.setAttribute("data-item", f.id);
+    return offer;
+  });
+  if (loadError && !rows.length) offers.push(retryPanel("New finds could not be refreshed.", () => load()));
+  else if (!rows.length) offers.push(line("No new finds. The automatic search runs roughly once a day for this product.", "muted"));
+  return [el("section", { className: "findpanel" }, heading(2, "Found for you"),
+    ...(rows.length ? [line("Watch this adds the page with your price limit. Not this permanently dismisses the listing.", "muted")] : []),
+    ...withReceipts("found", offers))];
+}
+
+function candidateRows(product, f, d, list, offset) {
+  return list.map((c, i) => {
+    const id = `fc-${product.id}-${d.host}-${offset + i}`;
+    const box = el("input", { type: "checkbox", id, checked: !c.watched && Boolean(f.picked?.has(c.url)), disabled: c.watched || f.busy,
+      onchange: () => { (f.picked ||= new Set())[box.checked ? "add" : "delete"](c.url); } });
+    let title = c.title || c.url.split("/").filter(Boolean).pop() || c.url;
+    if (!c.title) { try { title = decodeURIComponent(title); } catch { /* keep the published spelling */ } }
+    return el("div", { className: "candidate" },
+      el("label", { htmlFor: id }, box, title + (c.watched ? " (already watched)" : "")),
+      external(c.url, "Open"));
+  });
+}
+
+function findPanel(product, f) {
+  const wordsId = "fw-" + product.id;
+  const input = el("input", { id: wordsId, value: f.words, disabled: f.busy, oninput: () => { f.words = input.value; f.dirty = true; } });
+  const search = bindControl("search", button(f.attempted ? "Search again" : "Search", b => runFind(b, product, f), "primary"), { state: f.searchState ||= {}, disabled: f.busy });
+  const close = button("Close", () => { finders.delete(product.id); redrawFinder(product); });
+  close.disabled = Boolean(f.busy);
+  const watchedUrls = watches.map((w) => w.url);
+  const groups = (f.shops || []).filter(s => s.searched !== "skipped").map((shop) => {
+    const d = describeShop(shop, watchedUrls);
+    return el("fieldset", { className: "findshop" },
+      el("legend", { textContent: d.host }),
+      ...(d.notice ? [el("div", { className: "muted", textContent: d.notice })] : []),
+      ...candidateRows(product, f, d, d.candidates.filter((c) => !c.close), 0),
+      ...(d.candidates.some((c) => c.close)
+        ? [heading(3, CLOSE_HEADING), ...candidateRows(product, f, d, d.candidates.filter((c) => c.close), 1000)] : []));
+  });
+  const any = (f.shops || []).some(s => s.candidates?.length);
+  return el("div", { className: "findpanel", role: "region", ariaLabel: "Find shops for " + product.name },
+    el("label", { htmlFor: wordsId, textContent: "Words the listing must contain (abbreviations like UPC and ETB are understood)" }), input,
+    line("Large shops can take several runs. Hourly searches continue the work. Search again later to see more matches.", "muted"),
+    el("div", { className: "actions" }, search, close), ...groups,
+    ...(any ? [bindControl("selected", button("Add selected", b => addSelected(b, product, f), "primary"), { state: f.selectedState ||= {}, disabled: f.busy })] : []));
+}
+
+function redrawFinder(product) {
+  if (route.page === "product" && route.id === product.id) renderFinder(product, true);
+}
+
+function renderFinder(product, force = false) {
+  const f = product && finders.get(product.id);
+  const launch = $("pageActions").querySelector("#findShops");
+  if (launch) {
+    const search = f?.searchState?.message;
+    launch.disabled = search?.variant === "working";
+    launch.setAttribute("aria-busy", String(launch.disabled));
+    launch.textContent = launch.disabled ? search.text : "Find shops";
+  }
+  const slot = $("finderSlot");
+  if (!f) { slot.replaceChildren(); return; }
+  const editing = f.dirty || f.busy || f.picked?.size || slot.contains(document.activeElement);
+  if (!force && slot.firstChild && slot.firstChild === f.panel && editing) return;
+  replaceRegion("finderSlot", () => {
+    f.panel = findPanel(product, f);
+    return [f.panel];
+  });
+}
+
+async function runFind(source, product, f) {
+  if (f.busy) return;
+  const words = f.words.trim();
+  await perform(source, "search", async () => {
+    if (!words) throw new ActionProblem("Enter the words to look for, then search again.");
+    f.selectedState = {};
+    f.busy = true; f.dirty = false; f.shops = null; f.picked = new Set(); f.attempted = true;
+    redrawFinder(product);
+    const data = checked(await db.functions.invoke("find", { body: { words } }));
+    if (!Array.isArray(data?.shops)) throw new Error();
+    f.shops = data.shops;
+    const summary = findSummary(data.shops);
+    if (data.shops.length && !data.shops.some(s => ["full", "partial"].includes(s.searched))) throw new ActionProblem(summary);
+    return summary;
+  });
+  f.busy = false;
+  redrawFinder(product);
+}
+
+async function addSelected(source, product, f) {
+  if (f.busy) return;
+  const ok = await perform(source, "selected", async () => {
+    const current = products.find(p => p.id === product.id);
+    if (!current) throw new ActionProblem("This product has been deleted. Return to Products to choose another.");
+    const rows = rowsForSelected(current, [...(f.picked || [])], watches.map(w => w.url));
+    if (!rows.length) throw new ActionProblem("Tick at least one listing that is not already watched.");
+    f.busy = true; redrawFinder(product);
+    checked(await db.from("watches").insert(rows));
+    f.picked = new Set();
+    return rows.length + (rows.length === 1 ? " page added. " : " pages added. ") + nextCheck(current.priority);
+  });
+  f.busy = false;
+  if (ok) await load();
+  redrawFinder(product);
+}
+
+function entries() {
+  const { groups, others } = groupWatches(products, watches);
+  const counts = new Map();
+  for (const f of finds) counts.set(f.product_id, (counts.get(f.product_id) || 0) + 1);
+  return {
+    linked: groups.map(({ product: p, watches: pages }) => ({
+      name: p.name, collection: p.collection, priority: p.priority, href: "#/product/" + p.id,
+      summary: productStatus(p, pages, counts.get(p.id))
+    })),
+    others: others.map(w => ({
+      name: w.name, href: "#/watch/" + w.id, host: hostOf(w.url), range: w.kind === "range",
+      summary: productStatus(w, [w])
+    }))
+  };
+}
+function entryRow(item) {
+  const s = item.summary;
+  return el("a", { className: "entry", href: item.href },
+    el("div", { className: "row" }, el("strong", { textContent: item.name }), pill(s.badge)),
+    el("div", { className: "row" },
+      el("small", { className: "muted", textContent: [item.priority && "Priority", item.range && "Range watch",
+        item.host, s.details].filter(Boolean).join(" · ") }),
+      el("small", { className: s.lastSeen || s.price === null ? "muted" : "", textContent: s.priceLabel })));
+}
+function renderProducts(background) {
+  const { linked, others } = entries();
+  const all = collectionGroups(linked);
+  if (collection !== undefined && !all.some(([key]) => key === collection)) collection = undefined;
+  const visible = collectionGroups(linked, collection, query);
+  const needs = needsYou([...linked, ...others]);
+  replaceRegion("needs", () => needs.length ? [el("section", { className: "group" }, heading(2, "Needs you"),
+    el("div", { className: "rows" }, ...needs.map(entryRow)))] : linked.length || others.length
+      ? [el("section", { className: "group" }, heading(2, "Needs you"), line(loadError || "Nothing needs your attention right now.", "muted"))] : [], background);
+  replaceRegion("filters", () => [undefined, ...all.map(([key]) => key)].map(key => {
+    const b = button(key === undefined ? "All" : key ?? "Unsorted", () => {
+      collection = key;
+      renderProducts(false);
+      $("filters").querySelector('[aria-pressed="true"]').focus();
+    });
+    b.setAttribute("aria-pressed", String(key === collection));
+    return b;
+  }), background);
+  replaceRegion("productList", () => visible.length ? visible.map(([key, items]) => el("section", { className: "group" },
+    heading(2, key ?? "Unsorted"), el("div", { className: "rows" }, ...items.map(entryRow))))
+    : [line(linked.length ? "No matching products. Try another name or collection." : "No products yet. Choose New product to add your first one.", "muted")], background);
+  const otherResults = others.filter(w => [w.name, w.host].some(value => matchesProduct(value, query)));
+  $("otherGroup").hidden = collection !== undefined;
+  replaceRegion("otherList", () => otherResults.length ? [el("div", { className: "rows" }, ...otherResults.map(entryRow))]
+    : [line(others.length ? "No matching other watches. Try another name." : "No other watches. Use Add other watch for a standalone page or range.", "muted")], background);
+  mountDraft("newProductSlot", "product");
+  mountDraft("otherSlot", "watch");
+}
+$("productQuery").oninput = event => { query = event.target.value; renderProducts(false); };
+$("newProduct").onclick = () => openEditor("product");
+$("addOther").onclick = () => openEditor("watch");
+
+function productHeader(p, pages) {
+  const priority = el("input", { id: "priority", type: "checkbox", checked: p.priority, onchange: async event => {
+    const box = event.currentTarget, enabled = box.checked;
+    box.feedback.requested = enabled;
+    const ok = await perform(box, "priority", async () => {
+      checked(await db.from("products").update({ priority: enabled }).eq("id", p.id));
+      return priorityResult(enabled);
+    });
+    if (ok) {
+      const current = products.find(row => row.id === p.id);
+      if (current) current.priority = enabled;
+    } else box.checked = p.priority;
+    if (route.page === "product" && route.id === p.id) render();
+    if (ok) await load();
+  } });
+  priority.setAttribute("aria-describedby", "priorityHelp");
+  return el("div", { className: "card" }, line(p.collection || "Unsorted", "muted"), heading(1, p.name),
+    ...withReceipts("created", []),
+    line(watchingSummary(pages)), line(productLimit(p.ceiling, p.rrp)), bindControl("priority", priority, { label: "Check every minute" }),
+    el("p", { id: "priorityHelp", className: "muted", textContent: "When selected, product pages are checked every minute. Other pages and ranges are checked every 5 minutes." }),
+    line(p.auto_searched_at ? "Last automatic search: " + formatWhen(p.auto_searched_at) : "No automatic search yet.", "muted"),
+    el("div", { className: "actions" }, button("Edit product", () => openEditor("product", p)), bindControl("deleteProduct", button("Delete product"), {
+      question: deleteQuestion("deleteProduct", p.name, pages.length),
+      remove: async b => {
+        const view = receipts;
+        if (await perform(b, "deleteProduct", async () => { checked(await db.from("products").delete().eq("id", p.id)); })) {
+          products = products.filter(row => row.id !== p.id);
+          watches = watches.filter(row => row.product_id !== p.id);
+          finds = finds.filter(row => row.product_id !== p.id);
+          if (view === receipts) { remember("deleted", p.id, b); focusHeading = true; render(); }
+          await load();
+        }
+      }
+    })));
+}
+function renderDetail(background) {
+  const p = route.page === "product" ? products.find(p => p.id === route.id) : null;
+  const pages = p ? watches.filter(w => w.product_id === p.id) : watches.filter(w => route.page === "watch" && w.id === route.id && !products.some(p => p.id === w.product_id));
+  const exists = Boolean(p || pages.length);
+  $("pagesSection").hidden = !exists;
+  $("activitySection").hidden = !p;
+  if (p && landedProduct === p.id) {
+    receipts.set("created/product", { slot: "created", index: 0, text: actionMessage("createProduct", "done").text });
+    landedProduct = null;
+  }
+  replaceRegion("detailHeader", () => [p ? productHeader(p, pages) :
+    heading(1, pages[0]?.name || (route.page === "product" ? "This product no longer exists" : "This watch no longer exists"))], background);
+  mountDraft("editProductSlot", "product", exists);
+  replaceRegion("productAlerts", () => currentAlerts(pages), background);
+  replaceRegion("found", () => p && (loadError || finds.some(f => f.product_id === p.id))
+    ? foundList(p) : withReceipts("found", []), background);
+  if (!exists) {
+    $("detailHeader").append(...withReceipts("deleted", []));
+    return;
+  }
+  replaceRegion("pageActions", () => {
+    if (!p) return [];
+    const launch = button("Find shops", () => {
+      if (!finders.has(p.id)) finders.set(p.id, { words: p.name, shops: null, busy: false });
+      redrawFinder(p);
+      $("finderSlot").querySelector("input")?.focus();
+    });
+    launch.id = "findShops";
+    return [button("Add shop page", () => openEditor("watch", p), "primary"), launch,
+      line("Add shop page watches one address for stock. Find shops searches your Search list for matching listings.", "muted")];
+  }, background);
+  mountDraft("editorSlot", "watch");
+  renderFinder(p);
+  replaceRegion("watchList", () => withReceipts("pages", pages.length ? orderedPages(pages).map(w => watchCard(w, p)) : [line(p && p.auto_watch !== false
+    ? "No pages watched yet. We’ll add exact matches from your Search list."
+    : "No pages watched yet. Add a shop page or use Find shops above.", "muted")]), background);
+  if (p) renderActivity(p.id);
+}
+
+function renderActivity(id) {
+  const feed = activityByProduct.get(id);
+  $("activity").replaceChildren(line(feed?.status ?? "Loading…", "muted"),
+    ...(feed?.failed ? [button("Try again", loadActivity)] : []),
+    el("ol", {}, ...(feed?.rows || []).map(r =>
+      el("li", {}, el("strong", { textContent: hostOf(r.watches.url) }), line(describeCheck(r))))));
+}
+
+function render(background = false) {
+  const detail = route.page === "product" || route.page === "watch";
+  const place = detail ? "products" : route.page;
+  const status = statusBar(watches, routes, lastRun, Date.now(), checkerError);
+  const warning = Boolean(loadError || lastUpdate && status.warning);
+  for (const a of $("session").querySelectorAll("a")) {
+    if (a.hash === "#/" + place) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  $("healthNav").textContent = warning ? "Health: needs attention" : "Health";
+  $("healthNav").classList.toggle("attention", warning);
+  $("statusBar").classList.toggle("warning", warning);
+  if (warning) $("summary").setAttribute("role", "alert"); else $("summary").removeAttribute("role");
+  let bar = lastUpdate ? status.text : "Loading…";
+  if (loadError) bar = [lastUpdate && status.warning && status.text, loadError].filter(Boolean).join(" ");
+  if ($("barText").textContent !== bar) $("barText").textContent = bar;
+  $("healthLink").hidden = !warning;
+  $("updated").textContent = lastUpdate ? "Data last updated " + formatWhen(lastUpdate) : "";
+  const screen = detail ? "detail" : place;
+  for (const id of ["products", "detail", "alerts", "shops", "health"]) {
+    $(id + "Screen").hidden = screen !== id || !lastUpdate;
+  }
+  $("loading").hidden = Boolean(lastUpdate || loadError);
+  $("loading").textContent = "Loading " + ({ detail: "this watch", shops: "your Search list", health: "Health", alerts: "your alerts", products: "your products" }[screen]) + "…";
+  $("readFailure").replaceChildren(...(loadError || screen === "health" && lastUpdate && (checkerError || !routes)
+    ? [retryPanel(loadError || "Some Health details could not be loaded.", () => load())] : []));
+  if (screen === "health") {
+
+    $("checker").textContent = checkerError ? "Could not load the last checker run." :
+      lastUpdate ? pageSummary(watches, Date.now(), lastRun, false) : "Loading…";
+    const c = readCounts(watches);
+    $("reads").textContent = lastUpdate ? c.ok + " pages read OK · " + c.failed + " failed · " + c.overdue + " overdue · " + c.unchecked + " not checked yet" : "";
+    $("removedPages").replaceChildren(...(lastUpdate && c.removed ? [
+      heading(3, "Listings removed by the shop"),
+      ...watches.filter(w => !w.paused && w.state === "gone" && w.checked_at)
+        .map(w => line(w.name + " at " + hostOf(w.url))),
+    ] : []));
+    renderReport();
+    $("routeStatus").textContent = routes ? routeSummary(routes) : lastUpdate ? "Could not load alert route status." : "Loading…";
+    $("deliveryProblems").textContent = alertBanner(watches, routes || []) || "";
+  } else if (lastUpdate) {
+    if (detail) renderDetail(background);
+    if (place === "products" && !detail) renderProducts(background);
+    if (place === "alerts") renderAlerts(background);
+    if (place === "shops" && $("shopAddress").value !== shopDraft) $("shopAddress").value = shopDraft;
+  }
+  if (focusHeading && lastUpdate) {
+    const title = $(screen + "Screen").querySelector("h1");
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); focusHeading = false; }
+  }
+}
+
+function pageGap(id) {
+  if (report?.days !== 1) return "Loading check history…";
+  if (report.error) return "Could not load check history.";
+  return gapLine(readTotals(report.rows.filter(r => r.watch_id === id)).longest);
+}
+
+function renderReport() {
+  const target = $("readReport");
+  if (report?.days !== Number($("readWindow").value || 1)) {
+    target.textContent = "Loading check history…";
+    return;
+  }
+  if (report.error) return target.replaceChildren(retryPanel("Could not load check history.", loadReport));
+  const pageFor = id => watches.find(w => w.id === id);
+  const summary = (title, rows) => {
+    const { attempts, failed, longest } = readTotals(rows);
+    const host = longest && hostOf(pageFor(longest.watch_id)?.url);
+    return el("div", {}, heading(3, title),
+      line(attempts + (attempts === 1 ? " check made · " : " checks made · ") + failed + (failed === 1 ? " failed read" : " failed reads")),
+      line(gapLine(longest, host)));
+  };
+  target.replaceChildren(summary("All pages", report.rows),
+    summary("Priority pages · target 1 min", report.rows.filter(r => r.priority)),
+    summary("Other pages · target 5 min", report.rows.filter(r => !r.priority)),
+    el("details", { open: Boolean(target.querySelector("details")?.open) }, el("summary", { textContent: "By page" }),
+      ...watches.map(w => summary(w.name + " at " + hostOf(w.url), report.rows.filter(r => r.watch_id === w.id)))));
+}
+
+async function loadReport() {
+  const version = ++reportVersion;
+  if (!["health", "product", "watch"].includes(route.page)) return;
+  const days = route.page === "health" ? Number($("readWindow").value || 1) : 1;
+  if (route.page === "health" && report?.days !== days) renderReport();
+  const [{ data, error }, monitor] = await Promise.all([
+    readResult(db.rpc("read_summary", { p_days: days })),
+    route.page === "health" ? readResult(db.rpc("monitor_status")) : null,
+  ]);
+  if (version !== reportVersion) return;
+  if (monitor) $("monitoring").textContent = monitoringText(monitor.error ? null : monitor.data);
+  report = { days, rows: data || [], error };
+  if (!lastUpdate) return;
+  if (route.page === "health") renderReport();
+  else renderDetail(true);
+}
+$("readWindow").onchange = loadReport;
+
+async function loadActivity() {
+  const version = ++activityVersion;
+  if (route.page !== "product" || !products.some(p => p.id === route.id)) return;
+  const id = route.id;
+  const { data, error } = await readResult(db.from("checks")
+    .select("at,state,price,detail,alerted,restock_id,send_number,since_previous_ok_seconds,watches!inner(product_id,url)")
+    .eq("watches.product_id", id).order("at", { ascending: false }).limit(20));
+  if (activityVersion !== version) return;
+  const rows = error ? activityByProduct.get(id)?.rows || [] : data;
+  activityByProduct.set(id, { rows, failed: Boolean(error), status: error ? "Could not load this product’s history." : rows.length ? "" : "No changes yet. Stock and price changes will appear after checks." });
+  if (route.page === "product" && route.id === id) renderActivity(id);
+}
+
+function navigate() {
+  for (const d of drafts.values()) d.form.remove();
+  route = parseRoute(location.hash);
+  feedback = new Map(); receipts = new Map(); focusHeading = true;
+  clearScreenMessages();
+  if ($("app").hidden) return;
+  render();
+  if (["shops", "health"].includes(route.page)) loadShops();
+  loadActivity();
+  loadReport();
+  window.scrollTo(0, 0);
+}
+globalThis.addEventListener?.("hashchange", navigate);
+function mountDraft(slot, kind, available = true) {
+  const draft = available && drafts.get(routeKey() + "/" + kind);
+  const holder = $(slot);
+  if (draft) {
+    if (holder.firstChild !== draft.form) {
+      for (const [id, value] of Object.entries(draft.values)) draft.field(id).value = value;
+      holder.replaceChildren(draft.form);
+    }
+  } else holder.replaceChildren(...withReceipts(slot, []));
+}
+function openEditor(kind, product = null, watch = null) {
+  const key = routeKey() + "/" + kind;
+  let d = drafts.get(key);
+  receipts.delete("created/product");
+  receipts.delete(editorSlot(kind) + "/saved");
+  if (watch) receipts.delete("watch/" + watch.id);
+  if (!d || d.watch?.id !== watch?.id || d.product?.id !== product?.id) {
+    const form = $(kind + "Template").content.firstElementChild.cloneNode(true);
+    d = { key, form, field: id => form.querySelector("#" + id), values: {}, product, watch, busy: false };
+    drafts.set(key, d);
+    if (kind === "product") initProductForm(d); else initWatchForm(d);
+    for (const field of form.querySelectorAll("input, select")) d.values[field.id] = field.value;
+    form.oninput = form.onchange = event => { if (event.target.id) d.values[event.target.id] = event.target.value; };
+  }
+  render();
+  d.form.querySelector("input, select")?.focus();
+}
+function editorSlot(kind) {
+  return route.page === "products" ? (kind === "product" ? "newProductSlot" : "otherSlot") :
+    kind === "product" ? "editProductSlot" : "editorSlot";
+}
+function closeEditor(d) {
+  if (drafts.get(d.key) === d) drafts.delete(d.key);
+  d.form.remove();
+}
+function handleSave(d, action, id, save, afterSave) {
+  const source = d.field(id);
+  bindMounted(source);
+  d.form.onsubmit = async event => {
+    event.preventDefault();
+    if (d.busy) return;
+    const view = receipts, slot = d.form.parentNode.id;
+    d.busy = true;
+    const fields = [...d.form.querySelectorAll("button,input,select")].filter(b => b !== source && !b.disabled);
+    fields.forEach(b => { b.disabled = true; });
+    const ok = await perform(source, action, save);
+    fields.forEach(b => { b.disabled = false; });
+    d.busy = false;
+    if (!ok) return;
+    const current = drafts.get(d.key) === d && d.form.isConnected;
+    if (current && receipts === view) {
+      if (d.watch) remember("watch", d.watch.id, source);
+      else remember(slot, "saved", source);
+    }
+    closeEditor(d);
+    if (current) render();
+    if (afterSave && current) afterSave();
+    await load();
+  };
+}
+function initProductForm(d) {
+  const { field, product: p } = d;
+  field("productTitle").textContent = p ? "Edit product" : "New product";
+  field("pSave").textContent = p ? "Save product" : "Create product";
+  field("pCancel").onclick = () => closeEditor(d);
+  field("pname").value = p?.name ?? "";
+  field("pceiling").value = p?.ceiling ?? "";
+  field("prrp").value = p?.rrp ?? "";
+  field("pcollection").value = p ? p.collection ?? "" : collection ?? "";
+  if (p) {
+    field("pMatching").hidden = false;
+    field("pauto").checked = p.auto_watch !== false;
+    field("pbarcode").value = p.barcode ?? "";
+    const choices = barcodeChoices(watches.filter(w => w.product_id === p.id));
+    if (choices.length) field("barcodeChoices").append(
+      line("These shops give different barcodes. Choose one or leave the field empty.", "muted"),
+      el("div", { className: "actions" }, ...choices.map(([code, url]) =>
+        button("Use " + code + " from " + hostOf(url), () => {
+          field("pbarcode").value = code;
+          field("pbarcode").focus();
+        }))));
+  }
+  const names = [...new Set(products.map(p => p.collection).filter(Boolean))].sort();
+  field("collections").replaceChildren(...names.map(value => el("option", { value })));
+  let created;
+  handleSave(d, p ? "editProduct" : "createProduct", "pSave", async () => {
+    const name = field("pname").value.trim(), ceiling = field("pceiling").valueAsNumber;
+    if (!name || !(ceiling > 0)) throw new ActionProblem("Enter a name and a limit above zero.");
+    const values = { name, ceiling, rrp: field("prrp").value === "" ? null : field("prrp").valueAsNumber,
+      collection: field("pcollection").value.trim() || null };
+    if (p) {
+      const code = field("pbarcode").value.trim() || null;
+      if (code && !/^[0-9]{8,14}$/.test(code)) throw new ActionProblem("Enter 8 to 14 digits or leave the barcode empty.");
+      // An unrelated edit should not turn a learned code into a manual choice
+      // or overwrite one learned while the form was open.
+      if (code !== (p.barcode ?? null)) Object.assign(values, { barcode: code, barcode_manual: true });
+      values.auto_watch = field("pauto").checked;
+      checked(await db.from("products").update(values).eq("id", p.id));
+    }
+    else created = checked(await db.from("products").insert(values).select("*").single());
+    if (p && (name !== p.name || ceiling !== Number(p.ceiling) || d.retryCopy ||
+      watches.some(w => w.product_id === p.id && (w.name !== name || Number(w.ceiling) !== ceiling)))) {
+      try { checked(await db.from("watches").update(productEdit(name, ceiling)).eq("product_id", p.id)); }
+      catch {
+        d.retryCopy = true;
+        throw new ActionProblem("Product saved, but its shops were not updated. Save again to retry.");
+      }
+      d.retryCopy = false;
+    }
+    if (p) Object.assign(products.find(row => row.id === p.id) || p, values);
+  }, () => {
+    if (!p) {
+      if (!products.some(p => p.id === created.id)) products.push(created);
+      landedProduct = created.id;
+      location.hash = "/product/" + created.id;
+    }
+  });
+}
+
+let landedProduct = null;
+function initWatchForm(d) {
+  const { field, product, watch: w } = d;
+  field("editorTitle").textContent = w ? "Edit shop page" : "Add shop page";
+  field("save").textContent = w ? "Save changes" : "Add page";
+  field("cancel").onclick = () => closeEditor(d);
+  for (const id of ["kind", "keywords", "url", "name", "ceiling", "delivery", "reader"]) {
+    field(id).value = w?.[id] ?? ({ kind: "product", delivery: 0 }[id] ?? "");
+  }
+  field("ownTerms").hidden = Boolean(product);
+  field("name").required = field("ceiling").required = !product;
+  function syncKind() {
+    const range = field("kind").value === "range";
+    field("rangeFields").hidden = !range;
+    field("testPage").hidden = field("readerLabel").hidden = field("reader").hidden = range;
+    field("readerHint").hidden = field("testHint").hidden = range;
+    field("keywords").required = range;
+    field("urlLabel").textContent = range ? "Range page address (e.g. a shop's category page)" : "Product page address";
+    field("ceilingLabel").textContent = range ? "Most you will pay for products it finds (£)" : "Most you will pay (£)";
+  }
+  syncKind();
+  let previewVersion = 0, testedReader = null, testedBarcode = null;
+  const test = field("testPage");
+  bindMounted(test);
+  function clearPreview() {
+    previewVersion++; testedReader = testedBarcode = null;
+    test.feedback.message = null; test.feedback.paint();
+  }
+  clearPreview();
+  field("url").oninput = field("reader").onchange = clearPreview;
+  field("kind").onchange = () => { clearPreview(); syncKind(); };
+  test.onclick = async () => {
+    clearPreview();
+    const version = previewVersion, url = field("url").value.trim();
+    if (!url.startsWith("https://") || !field("url").checkValidity())
+      return say(test, "test", "failed", "Enter a shop address starting with https://.");
+    say(test, "test", "working");
+    try {
+      const data = checked(await db.functions.invoke("check?test=preview", { body: { url, reader: field("reader").value || null } }));
+      if (version !== previewVersion) return;
+      const message = previewMessage(data);
+      if (message.variant === "done") {
+        testedReader = data.reader;
+        if (/^[0-9]{8,14}$/.test(data.barcode)) testedBarcode = data.barcode;
+      }
+      say(test, "test", message.variant, message.text);
+    } catch { if (version === previewVersion) say(test, "test", "failed"); }
+  };
+  handleSave(d, w ? "editPage" : "addPage", "save", async () => {
+    const kind = field("kind").value, range = kind === "range", keywords = field("keywords").value.trim();
+    const address = field("url").value.trim();
+    if (range && !keywords) throw new ActionProblem("Enter the words the product name must contain.");
+    if (!address.startsWith("https://")) throw new ActionProblem("Enter a shop address starting with https://.");
+    const values = { kind, keywords: range ? keywords : null, url: new URL(address).href,
+      delivery: Number(field("delivery").value || 0), reader: range ? null : field("reader").value || testedReader || null };
+    const current = product && products.find(row => row.id === product.id);
+    if (product && !current) throw new ActionProblem("This product has been deleted. Return to Products to choose another.");
+    const row = current ? shopRow(current, values) : { ...values, name: field("name").value.trim(),
+      ceiling: field("ceiling").valueAsNumber, product_id: null };
+    if (current && testedBarcode && !range) row.published_barcode = testedBarcode;
+    if (!row.name || !(row.ceiling > 0)) throw new ActionProblem("Enter a name and a limit above zero.");
+    if (w) {
+      const update = watchEdit(watches.find(item => item.id === w.id) || w, row);
+      checked(await db.from("watches").update(update).eq("id", w.id));
+      const currentWatch = watches.find(item => item.id === w.id);
+      if (currentWatch) Object.assign(currentWatch, update);
+    } else {
+      checked(await db.from("watches").insert(row));
+    }
+    return pageSaved(Boolean(w), current?.priority, range, test.feedback.message?.variant === "failed");
+  });
+}
+
+async function updateWatch(source, w) {
+  if (await perform(source, w.paused ? "resume" : "pause", async () => {
+    checked(await db.from("watches").update({ paused: !w.paused }).eq("id", w.id));
+  })) {
+    const current = watches.find(row => row.id === w.id);
+    if (current) current.paused = !w.paused;
+    render();
+    await load();
+  }
+}
+async function removeWatch(source, w) {
+  const view = receipts, standalone = route.page === "watch";
+  const index = orderedPages(watches.filter(row => row.product_id === w.product_id)).findIndex(row => row.id === w.id);
+  if (await perform(source, "deletePage", async () => { checked(await db.from("watches").delete().eq("id", w.id)); })) {
+    watches = watches.filter(row => row.id !== w.id);
+    if (view === receipts) {
+      remember(standalone ? "deleted" : "pages", w.id, source, index, hostOf(w.url) + " · ");
+      if (standalone) focusHeading = true;
+      render();
+    }
+    await load();
+  }
+}
+let shopsVersion = 0;
+async function loadShops(background = false) {
+  const version = ++shopsVersion;
+  const { data, error } = await readResult(db.from("shops").select("host,display_name,searched_at,outcome,reason,scanned,files_done,files_total,fully_searched_at").order("host"));
+  if (version !== shopsVersion) return;
+  $("searchSummary").textContent = $("healthSearchSummary").textContent =
+    error ? "Search progress could not be loaded." : searchSummary(data);
+  if (route.page === "health") return;
+  if (error) {
+    $("shopList").replaceChildren(...withReceipts("shops", [retryPanel("Could not load your Search list.", () => loadShops())]));
+    return;
+  }
+  for (const shop of data) receipts.delete("shops/" + shop.host);
+  replaceRegion("shopList", () => withReceipts("shops", data.length ? data.map((s, index) => {
+    const remove = async source => {
+      const view = receipts;
+      if (await perform(source, "removeShop", async () => { checked(await db.from("shops").delete().eq("host", s.host)); })) {
+        if (view === receipts) remember("shops", s.host, source, index, s.host + " · ");
+        await loadShops();
+      }
+    };
+    const row = el("div", { className: "shop" },
+      el("div", { className: "row" }, el("span", { className: "name", textContent: s.display_name ? s.display_name + " (" + s.host + ")" : s.host }),
+        bindControl("remove/" + s.host, button("Remove"), { question: deleteQuestion("removeShop", s.host), remove })),
+      line(lastShopSearch(s), "muted"));
+    row.dataset.item = s.host;
+    return row;
+  }) : [line("Your Search list is empty. Add a shop address above to include it in searches.")]), background);
+}
+
+$("shopForm").onsubmit = async event => {
+  event.preventDefault();
+  const source = $("addToList"), address = $("shopAddress").value.trim();
+  const ok = await perform(source, "addShop", async () => {
+    const data = checked(await db.functions.invoke("find", { body: { mode: "add", address } }));
+    return data.message;
+  });
+  if (ok) {
+    if ($("shopAddress").value.trim() === address) $("shopAddress").value = shopDraft = "";
+    await loadShops();
+  }
+};
+
+$("shopAddress").oninput = event => { shopDraft = event.target.value; };
+
+async function loadNewFinds() {
+  const rows = [];
+  for (;;) {
+    let query = db.from("product_finds").select("id,product_id,shop,title,url,price,state,accessory,cap_reached,found_at")
+      .eq("status", "new").or("match_kind.is.null,match_kind.in.(close,exact)").order("id").limit(500);
+    if (rows.length) query = query.gt("id", rows[rows.length - 1].id);
+    const { data, error } = await query;
+    if (error) return { error };
+    rows.push(...data);
+    if (data.length < 500) return { data: rows.sort((a, b) => b.found_at.localeCompare(a.found_at)) };
+  }
+}
+
+async function load(background = false) {
+  if ($("app").hidden) return;
+  const version = ++readVersion;
+  try { await readData(version, background); }
+  catch {
+    if (version === readVersion) { loadError = "Could not refresh your data. Check your connection."; render(background); }
+  }
+}
+async function readData(version, background) {
+  const [p, w, health, age, offers] = await Promise.all([
+    db.from("products").select("*").order("name").order("created_at"),
+    db.from("watches").select("*,restocks(id,sends,seen_at,closed,retry_sold,last_buy_at,alert_url)").order("name").order("created_at"),
+    db.from("alert_routes").select("route,status,problem,last_ok_at"),
+    db.rpc("checker_age_seconds"), loadNewFinds()].map(readResult));
+  if (version !== readVersion) return;
+  if (p.error || w.error) {
+    if (await checkExpiredSession(p.error || w.error) || version !== readVersion) return;
+    loadError = "Could not load your products and watched pages.";
+    return render(background);
+  }
+  loadError = offers.error ? "Could not load the latest automatic-search finds." : "";
+  if (!offers.error) finds = offers.data;
+  products = p.data;
+  watches = w.data;
+  for (const d of drafts.values()) {
+    if (d.watch && !watches.some(w => w.id === d.watch.id) || d.product && !products.some(p => p.id === d.product.id)) closeEditor(d);
+  }
+  routes = health.error ? null : health.data;
+  checkerError = Boolean(age.error);
+  lastRun = !age.error && age.data != null ? new Date(Date.now() - age.data * 1000).toISOString() : null;
+  lastUpdate = new Date().toISOString();
+  render(background);
+  await Promise.all([loadAlerts(version), loadActivity(), loadReport(), ...(["shops", "health"].includes(route.page) ? [loadShops(background)] : []),
+    ...watches.filter(w => histories.has(w.id)).map(w => fetchHistory(w, histories.get(w.id)))]);
+  if (version !== readVersion) return;
+  if (route.page === "alerts") renderAlerts(background);
+  if ((route.page === "product" || route.page === "watch") && histories.size) renderDetail(background);
+}
+
+for (const id of ["checkNow", "login", "signOut", "addToList"]) bindMounted($(id));
+function clearScreenMessages() {
+  $("message").textContent = "";
+  for (const id of ["checkNow", "addToList", "signOut"]) {
+    const state = $(id).feedback;
+    if (state.message?.variant !== "working") { state.message = null; state.paint(); }
+  }
+}
+$("checkNow").onclick = async event => {
+  const b = event.currentTarget;
+  await perform(b, "check", async () => {
+    const data = checked(await db.functions.invoke("check", { body: {} }));
+    const result = checkResult(data);
+    await load();
+    return result;
+  });
+};
+$("signIn").onsubmit = async event => {
+  event.preventDefault();
+  const b = $("login");
+  if (await perform(b, "signIn", async () => {
+    checked(await db.auth.signInWithPassword({ email: $("email").value, password: $("password").value }));
+  })) $("message").textContent = b.feedback.message.text;
+};
+let signingOut = false, signedIn = false;
+$("signOut").onclick = async event => {
+  const source = event.currentTarget;
+  signingOut = true;
+  await perform(source, "signOut", async () => { checked(await db.auth.signOut()); });
+  signingOut = false;
+};
+
+async function checkExpiredSession(error) {
+  if (!signedIn || !["PGRST301", "PGRST303", "session_not_found", "refresh_token_not_found"].includes(error?.code)) return false;
+  // A tab returning from sleep may already have a fresh token. Only send it
+  // back to the login form if Auth also rejects the current session.
+  const result = await readResult(db.auth.getUser());
+  if (!signedIn) return true;
+  if (result.error && [401, 403].includes(result.error.status)) {
+    showSession(null);
+    return true;
+  }
+  return false;
+}
+
+function showSession(session) {
+  const previouslySignedIn = signedIn;
+  signedIn = Boolean(session);
+  $("signIn").hidden = signedIn;
+  $("app").hidden = $("session").hidden = !signedIn;
+  $("signOut").parentNode.hidden = $("signOut").hidden = !signedIn;
+  if (session) {
+    if (!previouslySignedIn) { clearScreenMessages(); focusHeading = true; }
+    render(true);
+    // Let the auth callback release its lock before the first database request.
+    setTimeout(() => { if (!$("app").hidden) load(true); }, 0);
+  } else {
+    clearScreenMessages();
+    const login = $("login").feedback;
+    login.message = null; login.paint();
+    $("authReason").textContent = signingOut ? actionMessage("signOut", "done").text :
+      previouslySignedIn ? "Your session has expired. Sign in again to see your watches." : "Sign in to see your watches and alerts.";
+    $("authReason").role = "status";
+    $("signIn").querySelector("h1").focus();
+    feedback = new Map(); receipts = new Map(); landedProduct = null;
+    $("shopList").textContent = "Loading your Search list…";
+    $("searchSummary").textContent = $("healthSearchSummary").textContent = "Loading search progress…";
+    readVersion++; shopsVersion++; activityVersion++; reportVersion++; report = null;
+    $("monitoring").textContent = "Loading monitoring details…";
+    lastUpdate = lastRun = routes = null;
+    products = []; watches = []; finds = []; loadError = "";
+    recent = { status: "Loading…", rows: [] };
+    for (const d of drafts.values()) closeEditor(d);
+    histories.clear(); expanded.clear(); finders.clear(); activityByProduct.clear();
+    collection = undefined;
+    query = $("productQuery").value = shopDraft = $("shopAddress").value = $("password").value = "";
+  }
+}
+db.auth.onAuthStateChange((_event, session) => showSession(session));
+setInterval(() => { if (!$("app").hidden) load(true); }, 60000);
+</script>
+</body>
+</html>
