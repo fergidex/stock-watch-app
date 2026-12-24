@@ -95,56 +95,108 @@ export function sameAddress(a, b) {
   const norm = address => {
     try {
       const url = new URL(address);
-      const selected = url.search.slice(1).split("&")
-        .filter(q => /^(?:(?:variant|variant_id|variation_id|option_values)=|attribute(?:_|\[|%5[Bb]))/.test(q)).sort();
-      return url.hostname.replace(/^www\./, "") + url.pathname.replace(/\/+$/, "") + "?" + selected.join("&");
+      // Decode form encoding once. Sort whole tuples so order is irrelevant
+      // but repeats and literal delimiters in a key or value stay distinct.
+      const selected = [...url.searchParams]
+        .filter(([key]) => /^(?:variant|variant_id|variation_id|option_values)$|^attribute[_\[]/.test(key))
+        .map(pair => JSON.stringify(pair)).sort();
+      return JSON.stringify([url.hostname.replace(/^www\./, ""), url.pathname.replace(/\/+$/, ""), selected]);
     } catch { return String(address); }
   };
   return norm(a) === norm(b);
 }
 
-// One line per shop for the results panel; a shop that could not be searched is never "no listings".
-export function describeShop(shop, watchedUrls) {
-  const host = String(shop.host).replace(/^www\./, "");
-  const candidates = (shop.candidates || []).map((c) => ({ ...c, watched: watchedUrls.some((u) => sameAddress(u, c.url)) }));
-  if (shop.searched === "skipped") return { host, candidates: [], notice: "Not searched this time" + (shop.reason ? " — " + shop.reason : "") + "." };
-  if (shop.done != null) {
-    const status = searchStatus(shop.searched, shop.done, shop.total, shop.fullAt, shop.reason);
-    if (shop.searched === "failed") return { host, candidates: [], notice: status };
-    const detail = shop.truncated ? " Showing the first " + candidates.length + " matches. Try more specific words." :
-      candidates.length ? (candidates.some(c => !c.close) ? "" : " No exact matches so far.") :
-      shop.searched === "full" ? " No matching listings found." : " No matches so far.";
-    return { host, candidates, notice: status + detail };
+// A pin belongs to one observation. Never borrow a sibling’s barcode or
+// treat a paused destination as vacant. The checker still owns the verdict.
+export function reviewChoice(product, w, watches, option) {
+  const review = w.review;
+  const blocked = reason => ({ reason });
+  if (!review || w.paused || !(review.versions ?? [review]).includes(option))
+    return blocked("Check the latest reading.");
+  const code = value => /^[0-9]{8,14}$/.test(value) ? String(value).replace(/^0+/, "") : "";
+  const expected = code(product?.barcode);
+  const seen = code(option.barcode ?? (review.versions ? null : w.published_barcode));
+  if (option.conflictingBarcodes?.length) return blocked("The shop gives conflicting barcodes.");
+  if (expected && seen && expected !== seen)
+    return blocked("The barcode doesn’t match this edition.");
+  let values;
+  if (review.moved) {
+    const unsafe = blocked("The new address isn’t a safe shop page.");
+    if (!URL.canParse(review.moved, w.url)) return unsafe;
+    const url = new URL(review.moved, w.url);
+    const shop = address => address.hostname.replace(/^www\./, "");
+    if (url.protocol !== "https:" || url.port || url.username || url.password ||
+        shop(url) !== shop(new URL(w.url)) || sameAddress(url.href, w.url) ||
+        /^\/(?:cart(?:\.php)?|checkout)(?:\/|$)/i.test(url.pathname) || url.searchParams.has("add-to-cart")) return unsafe;
+    values = { url: url.href, reader: null };
+  } else {
+    if (!option.fingerprint || !(review.versions || review.conflict)) return blocked("The shop hasn’t identified this listing.");
+    values = confirmIdentity(w.url, option);
   }
-  if (shop.searched === "failed") return { host, candidates: [], notice: `Could not search ${host}: ${shop.reason || "unknown reason"}` };
-  const partial = shop.searched === "partial" ? `Only partly searched: ${shop.reason || "unknown reason"}. ` : "";
-  const exact = candidates.some((c) => !c.close);
-  const none = exact ? "" : candidates.length ? "No exact matches." : shop.searched === "partial" ? "No matches in the part that was searched." : "No matching listings found.";
-  return { host, candidates, notice: (partial + none).trim() || null };
+  const other = watches.find(row => row.id !== w.id && sameAddress(row.url, values.url ?? w.url));
+  if (other) return blocked("Already watched" + (other.name ? " as " + other.name : "") + (other.paused ? " (paused)." : "."));
+  return { values };
 }
 
-function searchStatus(outcome, done, total, fullAt, reason, timeZone) {
-  if (outcome === "failed") return "Cannot be searched — " + (reason || "the shop could not be reached") + ".";
-  if (outcome === "partial") return `In progress · ${done} of ${total} sitemap files searched.`;
-  if (outcome === "full" && fullAt) return "Fully searched · " + formatWhen(fullAt, timeZone) + ".";
-  return "Waiting for first search.";
+const SEARCH_STATUS = {
+  full: "Fully searched", partial: "In progress", failed: "Search failed", skipped: "Not searched this time"
+};
+
+export function shopSearchStatus(outcome) {
+  return SEARCH_STATUS[outcome] || "Waiting";
+}
+
+function searchCounts(outcomes) {
+  const count = status => outcomes.filter(outcome => outcome === status).length;
+  return { full: count("full"), partial: count("partial"), failed: count("failed"), skipped: count("skipped") };
+}
+
+function fullCoverage(full, total) {
+  if (full < total) return full + " of " + pluralShops(total) + " fully searched";
+  return (full === 1 ? "" : "All ") + pluralShops(full) + " fully searched";
 }
 
 export function searchSummary(shops) {
-  const full = shops.filter(s => s.outcome === "full" && (s.fully_searched_at || s.searched_at)).length;
-  const failed = shops.filter(s => s.outcome === "failed").length;
-  return `${full} of ${pluralShops(shops.length)} fully searched. ${failed} cannot be searched.`;
+  if (!shops.length) return "No shops on your Search list yet.";
+  const { full, partial, failed } = searchCounts(shops.map(s => s.outcome));
+  const waiting = shops.length - full - partial - failed;
+  return ["Latest result per shop", full && fullCoverage(full, shops.length), partial && partial + " in progress",
+    waiting && waiting + " waiting", failed && failed + " failed"].filter(Boolean).join(" · ") + ".";
+}
+
+export function savedShopSearchLabel(shop) {
+  const status = shopSearchStatus(shop.outcome);
+  const completed = shop.fully_searched_at || shop.searched_at;
+  return shop.outcome === "full" && completed ? status + " · " + formatWhen(completed) : status;
+}
+
+export function manualSearchProgress(shops) {
+  const { full, partial, failed, skipped } = searchCounts(shops.map(s => s.searched));
+  return [full && fullCoverage(full, shops.length) + " for these words", partial && partial + " partly searched",
+    skipped && skipped + " not searched this time", failed && failed + " failed"].filter(Boolean).join(" · ") + ".";
 }
 
 export function lastShopSearch(shop, timeZone) {
-  if ("files_done" in shop) {
-    return searchStatus(shop.outcome, shop.files_done, shop.files_total,
-      shop.fully_searched_at || shop.searched_at, shop.reason, timeZone);
-  }
-  if (!shop.searched_at) return "No search yet.";
-  const label = { full: "Fully searched", partial: "Partly searched", failed: "Search failed" }[shop.outcome];
-  return `${label} · ${formatWhen(shop.searched_at, timeZone)} · ${shop.scanned} product page${shop.scanned === 1 ? "" : "s"} scanned` +
-    (shop.reason ? " · " + shop.reason : "");
+  const fullAt = shop.fully_searched_at || (shop.outcome === "full" ? shop.searched_at : null);
+  return [
+    shop.searched_at && shop.searched_at !== fullAt && "Latest attempt: " + formatWhen(shop.searched_at, timeZone) + ".",
+    fullAt && "Last full pass: " + formatWhen(fullAt, timeZone) + ".",
+    shop.reason,
+    !shop.searched_at && !fullAt && !shop.outcome && "Waiting for first search."
+  ].filter(Boolean);
+}
+
+export function describeShop(shop, watchedUrls) {
+  const host = String(shop.host).replace(/^www\./, "");
+  const candidates = ["full", "partial"].includes(shop.searched) ? (shop.candidates || [])
+    .map(c => ({ ...c, watched: watchedUrls.some(u => sameAddress(u, c.url)) })) : [];
+  const notice = [
+    shopSearchStatus(shop.searched) + ".",
+    shop.reason,
+    shop.fullAt && "Last full pass: " + formatWhen(shop.fullAt) + ".",
+    shop.truncated && candidates.length && "Showing the first " + candidates.length + " matches. Try more specific words."
+  ].filter(Boolean).join(" ");
+  return { host, candidates, notice };
 }
 
 // Rows to insert for the ticked candidates, skipping any already watched or repeated.
@@ -302,7 +354,9 @@ export function shopLine(w, now = Date.now()) {
   const what = w.state === "preorder" ? "preorder open" : "in stock";
   if (!hasPrice(w.price)) return `${read} ${what}, price unknown, no alert.`;
   if (w.decision.level !== "verified") return reasons || "Not confirmed";
-  return `${read} ${w.decision.note || what} at ${offerPrice(w)} — within your limit${w.decision.deliveryKnown ? "" : " before delivery"}.`;
+  const allowance = !w.decision.deliveryKnown && w.decision.listedDelivery == null
+    ? " Alerts use a £10 allowance. Check delivery at the shop." : "";
+  return `${read} ${w.decision.note || what} at ${offerPrice(w)} — within your limit${w.decision.deliveryKnown ? "" : " before delivery"}.` + allowance;
 }
 
 // Product roll-up over its live shops.
@@ -422,7 +476,7 @@ function offerBadge(w) {
   const label = STATE_LABEL[w.state];
   if (!w.decision) return ["new", "Waiting for the next check"];
   if (w.decision.level === "uncertain") return ["new", "Check this"];
-  if (w.decision.level === "verified") return [w.state, label];
+  if (w.decision.level === "verified") return [w.state, w.decision.note || label];
   if (!hasPrice(w.price)) return ["new", label + " · price unknown"];
   return ["over", label + " · over limit"];
 }
@@ -447,7 +501,7 @@ export function alertAction(w, now = Date.now()) {
   if (page.protocol !== "https:") return null;
   page.username = page.password = "";
   const shop = page.hostname.replace(/^www\./, "");
-  const link = !w.paused && available(w) && readOk(w, now) && w.decision?.level === "verified" && w.decision.basket
+  const link = !w.paused && !w.review && available(w) && readOk(w, now) && w.decision?.level === "verified" && w.decision.basket
     ? w.decision.link : null;
   if (typeof link === "string" && link.startsWith(page.origin) && link !== page.href &&
       /^\/(?:cart\/[1-9]\d*:1|cart\.php\?action=add&product_id=[1-9]\d*|cart\/\?add-to-cart=[1-9]\d*)$/.test(link.slice(page.origin.length))) {
@@ -460,23 +514,21 @@ export function productStatus(product, watches, newFinds = 0, now = Date.now()) 
   const active = watches.filter(w => !w.paused && w.kind !== "range")
     .map(w => ({ ...w, priority: product.priority ?? w.priority }));
   const fresh = active.filter(w => readOk(w, now));
-  const offers = fresh.filter(w => available(w) || w.decision?.level === "uncertain");
+  const offers = fresh.filter(w => !w.review && (available(w) || w.decision?.level === "uncertain"));
   const within = offers.filter(w => w.decision?.level === "verified");
   const uncertain = offers.filter(w => w.decision?.level === "uncertain");
   const review = active.find(w => w.review);
   const eligible = within.length ? within : uncertain.length ? uncertain : offers;
-  const priced = eligible.filter(w => hasPrice(w.price));
-  const best = [...(priced.length ? priced : eligible)].sort((a, b) =>
-    STATE_RANK[b.state] - STATE_RANK[a.state] || Number(a.price) - Number(b.price))[0];
+  const best = [...eligible].sort(compareOffers)[0];
   const stale = active.find(w => available(w) && isStale(w, now));
   const counts = readCounts([...active, ...watches.filter(w => w.kind === "range")], now);
   const sold = fresh.filter(w => !w.review && w.decision?.level !== "uncertain" && w.state === "unavailable" && hasPrice(w.price));
-  const cheapest = (eligible.length ? eligible : sold).filter(w => hasPrice(w.price))
-    .sort((a, b) => Number(a.price) - Number(b.price) || STATE_RANK[b.state] - STATE_RANK[a.state])[0];
-  const price = cheapest ? Number(cheapest.price) : null;
-  const lastSeen = !offers.length && price !== null;
+  const priced = best ?? sold.sort(compareOffers)[0];
+  const amount = priced && offerAmount(priced);
+  const price = hasPrice(amount) ? Number(amount) : null;
+  const lastSeen = !best && price !== null;
   let badge;
-  if (best) badge = best.review ? watchStatus(best, now) : offerBadge(best);
+  if (best) badge = offerBadge(best);
   else if (review) badge = watchStatus(review, now);
   else if (stale) badge = ["stale", lastOffer(stale)];
   else if (counts.failed) badge = ["unknown", "Check failed"];
@@ -493,14 +545,17 @@ export function productStatus(product, watches, newFinds = 0, now = Date.now()) 
   if (counts.failed) details.push(counts.failed + " failed");
   if (counts.overdue) details.push(counts.overdue + " overdue");
   return { badge, price, lastSeen, priceLabel: lastSeen ? "Last seen " + gbp(price) + " (sold out)"
-    : price === null ? "Price unknown" : "From " + offerPrice(cheapest) +
-      (cheapest.state !== best.state ? " (" + STATE_LABEL[cheapest.state].toLowerCase() + ")" : ""),
+    : price === null ? "Price unknown" : confirmedTotal(best) ? gbp(price) + " delivered" : offerPrice(best),
+    offer: within.length ? best : null,
     within: within.length > 0, review: !!review || !!uncertain.length, ...counts, pages, newFinds, details: details.join(" · ") };
 }
 
 // Use the same summaries for the list and its attention links.
 export function needsYou(entries) {
-  const rank = s => s.within ? 0 : s.review || s.failed || s.overdue ? 1 : s.newFinds ? 2 : 3;
+  const rank = s => {
+    if (s.within) return s.offer && confirmedTotal(s.offer) ? -1 : 0;
+    return s.review || s.failed || s.overdue ? 1 : s.newFinds ? 2 : 3;
+  };
   return entries.filter(entry => rank(entry.summary) < 3)
     .sort((a, b) => rank(a.summary) - rank(b.summary) || a.name.localeCompare(b.name));
 }
@@ -563,10 +618,17 @@ export function statusBar(watches, routes, lastRun, now = Date.now(), checkerErr
   return { warning: false, text: ["All good", checker, both && "both alert routes working"].filter(Boolean).join(" · ") };
 }
 
+const confirmedTotal = w => Boolean(w.decision?.deliveryKnown && w.decision.total != null);
+const offerAmount = w => confirmedTotal(w) ? w.decision.total : w.item_price ?? w.price;
+function compareOffers(a, b) {
+  return Number(confirmedTotal(b)) - Number(confirmedTotal(a)) ||
+    (offerAmount(a) ?? Infinity) - (offerAmount(b) ?? Infinity) || STATE_RANK[b.state] - STATE_RANK[a.state];
+}
+
 export function orderedPages(pages, now = Date.now()) {
   const ranks = { buyable: 0, preorder: 0, over: 1, unavailable: 2, paused: 4 };
   const rank = w => ranks[watchStatus(w, now)[0]] ?? 3;
-  return [...pages].sort((a, b) => rank(a) - rank(b) || (a.price ?? Infinity) - (b.price ?? Infinity));
+  return [...pages].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? compareOffers(a, b) : (a.price ?? Infinity) - (b.price ?? Infinity)));
 }
 
 export function watchEdit(previous, row) {
@@ -584,23 +646,19 @@ export function mergedAlerts(stock, finds, limit = 10) {
 
 export function findSummary(shops) {
   if (!shops.length) return "Your Search list is empty. Add a shop there to start searching.";
-  const skipped = shops.filter(s => s.searched === "skipped").length;
-  const successful = shops.filter(s => ["full", "partial"].includes(s.searched));
-  const { exact, close } = countCandidates(successful);
-  const count = n => n === 1 ? " match" : " matches";
-  const summary = successful.length ? exact + " exact" + count(exact) + ", " + close + " close" + count(close) + " found." :
-    "No shops were searched successfully this time. Try Search again.";
-  if (shops.some(s => s.done != null || s.recent != null)) {
-    const recent = shops.some(s => s.recent);
-    const progress = shops.filter(s => s.searched === "partial").length;
-    const failed = shops.filter(s => s.searched === "failed").length;
-    const full = shops.filter(s => s.searched === "full").length;
-    return [successful.length ? summary : "", pluralShops(full) + " fully searched.",
-      progress ? progress + " in progress." : "", failed ? failed + " cannot be searched." : "",
-      skipped ? pluralShops(skipped) + " not searched this time." : "",
-      recent ? "Recently checked shops need a few minutes before another search." : ""].filter(Boolean).join(" ");
+  const { full, failed, skipped } = searchCounts(shops.map(s => s.searched));
+  const { exact, close } = countCandidates(shops.filter(s => ["full", "partial"].includes(s.searched)));
+  const count = (n, kind) => n + " " + kind + (n === 1 ? " match" : " matches");
+  const matches = [exact && count(exact, "exact"), close && count(close, "close")].filter(Boolean).join(", ");
+  if (full === shops.length) {
+    return (matches ? matches + " found." : "No matching listings found.") + " " + fullCoverage(full, shops.length) + " for these words.";
   }
-  return summary + (skipped ? " " + pluralShops(skipped) + " not searched this time. Search again to continue with them." : "");
+  const missed = skipped ? pluralShops(skipped) + " not searched this time." : "";
+  const failure = failed ? pluralShops(failed) + " could not be searched." : "";
+  const status = [missed, (!matches || !missed) && failure].filter(Boolean).join(" ") || "Search incomplete.";
+  const retry = shops.some(s => s.recent) ? (matches ? "Retry in a few minutes." : "Wait a few minutes, then choose Search again.") :
+    !matches ? (failed === shops.length ? "Try Search again." : "Try Search again later.") : "";
+  return [matches && matches + " found.", status, retry].filter(Boolean).join(" ");
 }
 
 export function deleteQuestion(action, name, count) {
@@ -616,7 +674,7 @@ export function nextCheck(priority, range = false) {
 export const actionCopy = {
   charges: ["Saving…", "Delivery saved for this shop. Applies at the next check.", "Could not save delivery. Try again."],
   acknowledge: ["Saving…", "Seen. No more alerts for this restock.", "Could not mark this alert as seen. Try again."],
-  check: ["Checking…", "Check complete. The latest results are shown below.", "Could not run the check. Try Check now again."],
+  check: ["Checking…", "Check complete. The latest results are shown below.", "Could not run the check. Try Check all now again."],
   createProduct: ["Creating…", "Product created. Automatic searches will watch exact matches on your Search list.", "Could not create the product. Check the details and try again."],
   editProduct: ["Saving…", "Product saved. Your updated details are shown above.", "Could not save the product. Check the details and try again."],
   deleteProduct: ["Deleting…", "Product and its watched pages deleted. Return to Products to continue.", "Could not delete the product. Try Delete again."],

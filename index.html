@@ -64,6 +64,9 @@
   .reply[data-variant=failed], p[role=alert] { color: var(--brick); }
   .reply[data-variant=done], .receipt { color: var(--good); }
   summary .receipt { display: block; }
+  .searchDetails li { padding: var(--space-2) 0; }
+  .findSearch .reply[data-variant=done], .shop .control > button.destructive { color: var(--ink); }
+  .shop .control > button.destructive { background: transparent; border-color: transparent; font-weight: 400; }
   fieldset { min-inline-size: 0; }
   button { max-width: 100%; color: var(--ink); font-weight: 600; }
   a.primary { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); font-weight: 600; text-decoration: none; }
@@ -104,7 +107,17 @@
   .entry { color: inherit; text-decoration: none; border-radius: 0; }
   .entry:focus-visible { outline-offset: -3px; }
   .entry:hover, summary:hover { background: var(--paper); }
-  .entry + .entry, .watch + .watch, .shop + .shop, li + li { border-top: 1px solid var(--rule); }
+  .listing .offer { margin: 0 var(--space-3) var(--space-1); font-weight: 600; }
+  .listing:has(.offer) .entry { padding-bottom: 0; }
+  .listing .entry .row:first-child strong { text-decoration: underline; text-underline-offset: .15em; }
+  #reviewPages:empty { display: none; }
+  #reviewPages .group:first-child { margin-top: 0; }
+  #reviewPages .group + .group { border-top: 1px solid var(--rule); padding-top: var(--space-2); }
+  #reviewPages .group { margin-top: var(--space-2); }
+  .listing .row + .row { margin-top: var(--space-1); }
+  .listing .row + .row strong { flex-basis: 100%; }
+  .listing .lead { font-weight: 500; }
+  .listing + .listing, .watch + .watch, .shop + .shop, li + li { border-top: 1px solid var(--rule); }
   summary { padding: var(--space-3) 0; }
   summary .pill { margin-inline: var(--space-1); }
   .detail { padding: var(--space-2) 0; }
@@ -113,7 +126,10 @@
   [hidden] { display: none !important; }
   @media (max-width: 43rem) {
     nav { order: 1; flex: 1 0 100%; gap: var(--space-1); }
-    nav a { padding-inline: var(--space-2); }
+    nav a { padding-inline: .35rem; font-size: .94rem; }
+    #statusBar { margin-block: var(--space-2); padding: var(--space-3); }
+    #summary { flex-basis: 11rem; }
+    #updated { margin-bottom: var(--space-2); }
   }
 </style>
 </head>
@@ -160,18 +176,18 @@
 <main id="app" hidden>
   <div class="card row" id="statusBar">
     <div id="summary"><span id="barText">Loading…</span> <a id="healthLink" href="#/health" hidden>View Health</a></div>
-    <div><button class="primary" id="checkNow">Check now</button><p class="muted">Check all active pages now, including other products.</p></div>
+    <div><button id="checkNow">Check all now</button></div>
   </div>
   <p id="updated" class="muted"></p>
   <div id="loading" role="status">Loading your watches…</div><div id="readFailure"></div>
   <section id="productsScreen" hidden>
     <div class="head"><h1>Products</h1><button class="primary" id="newProduct">New product</button></div>
     <div id="newProductSlot"></div>
-    <div id="needs"></div>
-    <div class="card">
+    <details id="searchPanel"><summary id="filterLabel">Search and filter</summary>
       <label for="productQuery">Search products and watches</label><input type="search" id="productQuery" aria-describedby="queryHint"><p class="muted" id="queryHint">Product searches understand UPC and ETB as well as their full names.</p>
       <div id="filters" class="filters" role="group" aria-label="Filter by collection"></div>
-    </div>
+    </details>
+    <div id="needs"></div>
     <div id="productList"></div>
     <section class="group" id="otherGroup"><div class="head"><h2>Other watches</h2>
       <button id="addOther">Add other watch</button></div>
@@ -193,7 +209,7 @@
   <section id="alertsScreen" hidden><h1>Latest stock and automatic-search alerts</h1><p class="muted">Send time is when the first alert service accepted the message. Arrival on your phone can take longer.</p><div id="currentAlerts"></div><div id="alerts" class="card"></div></section>
   <section id="shopsScreen" hidden>
     <h1>Search list</h1><p id="searchSummary">Loading search progress…</p>
-    <p>Automatic searches run hourly. Large shops can take several runs. Adding a shop here includes it in product searches. To watch one page for stock, use Add shop page on the product.</p>
+    <p class="muted">Automatic searches are scheduled hourly and can take several runs.</p>
     <div class="card">
     <form id="shopForm">
       <label for="shopAddress">Shop home page or product page address</label>
@@ -205,8 +221,12 @@
     </div>
   </section>
   <section id="healthScreen" hidden><h1>Health</h1>
-    <p id="healthSearchSummary">Loading search progress…</p>
-    <section class="card"><h2>Checker</h2><p id="checker"></p><p id="reads"></p><div id="reviewPages"></div><div id="removedPages"></div></section>
+    <div class="card" id="reviewPages" aria-label="Pages to review"></div>
+    <section class="card"><h2>Checker</h2><p id="checker"></p><p id="reads"></p><div id="removedPages"></div></section>
+    <section class="card"><h2>Shop searches</h2>
+      <p id="healthSearchSummary">Loading search progress…</p>
+      <a href="#/shops">Open Search list</a>
+    </section>
     <section class="card"><h2>Monitoring</h2><p id="monitoring" style="white-space: pre-line">Loading monitoring details…</p></section>
     <section class="card"><h2>Check history</h2>
       <label for="readWindow">Show checks from</label>
@@ -274,7 +294,7 @@
 <script>
 // The web host lets browsers keep an old copy of this page for a while. Ask for
 // the current version number (never cached) and reload once if this copy is old.
-const BUILD = "1798113480";
+const BUILD = "1798149722";
 if (BUILD !== "dev") fetch("version.txt?" + Date.now(), { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((latest) => {
   latest = latest.trim();
   if (/^\d+$/.test(latest) && latest !== BUILD && sessionStorage.getItem("reloadedFor") !== latest) {
@@ -285,8 +305,8 @@ if (BUILD !== "dev") fetch("version.txt?" + Date.now(), { cache: "no-store" }).t
 </script>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=1798113480";
-import { identityLabel, confirmIdentity, alertAction, watchingSummary, barcodeChoices, readTotals, gapLine, parseRoute, needsYou, collectionGroups, productStatus, watchStatus, readCounts, monitoringText, statusBar, compareRrp, productLimit, groupWatches, shopRow, offerPrice, findLine, describeShop, lastShopSearch, searchSummary, rowsForSelected, describeCheck, describeAlert, actionMessage, checkResult, priorityResult, pageSaved, previewMessage, matchesProduct, nextCheck, watchEdit, orderedPages, mergedAlerts, deleteQuestion, findSummary, CLOSE_HEADING, shopLine, pageSummary, alertProblemLine, alertBanner, routeSummary, readingMethod, formatWhen, offerExpiry } from "./logic.js?v=1798113480";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=1798149722";
+import { identityLabel, reviewChoice, alertAction, watchingSummary, barcodeChoices, readTotals, gapLine, parseRoute, needsYou, collectionGroups, productStatus, watchStatus, readCounts, monitoringText, statusBar, compareRrp, productLimit, groupWatches, shopRow, offerPrice, findLine, describeShop, savedShopSearchLabel, manualSearchProgress, lastShopSearch, searchSummary, rowsForSelected, describeCheck, describeAlert, actionMessage, checkResult, priorityResult, pageSaved, previewMessage, matchesProduct, nextCheck, watchEdit, orderedPages, mergedAlerts, deleteQuestion, findSummary, CLOSE_HEADING, shopLine, pageSummary, alertProblemLine, alertBanner, routeSummary, readingMethod, formatWhen, offerExpiry } from "./logic.js?v=1798149722";
 
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
@@ -345,6 +365,7 @@ function bindControl(key, source, options = {}) {
   if (options.remove) {
     source.className = "destructive";
     source.onclick = () => {
+      if (options.beforeConfirm?.() === false) return;
       state.confirming = true;
       state.paint();
       output.lastElementChild.focus();
@@ -418,13 +439,20 @@ function replaceRegion(id, children, background = false) {
   const key = control => [
     control.closest("[data-item]")?.dataset.item, control.dataset.confirm, control.tagName, control.id,
     control.getAttribute("href") || control.getAttribute("aria-label") ||
-      (control.tagName === "SUMMARY" ? "summary" : control.textContent)
+      (control.tagName === "SUMMARY" && control.parentNode.className === "watch" ? "watch" : control.id || control.textContent)
   ].join("|");
   const previous = focused && key(active);
+  const open = [...node.querySelectorAll("details[open] > summary")]
+    .filter(summary => summary.tagName === "SUMMARY" && summary.closest("[data-item]")).map(key);
   node.replaceChildren(...children());
+  if (open.length) for (const summary of node.querySelectorAll("details > summary")) {
+    if (summary.tagName === "SUMMARY" && open.includes(key(summary))) summary.parentNode.open = true;
+  }
   if (previous) {
     const next = [...node.querySelectorAll("a,button,input,select,summary,[tabindex]")].find(control => key(control) === previous);
-    next?.focus({ preventScroll: true });
+    const fallback = active.closest("[data-item]")?.dataset.item;
+    const row = !next && fallback && [...node.querySelectorAll("[data-item]")].find(item => item.dataset.item === fallback);
+    (next || row?.querySelector("summary, a, button") || node.querySelector("summary, a, button"))?.focus({ preventScroll: true });
   }
 }
 
@@ -466,55 +494,103 @@ function deliveryControl(w, host) {
   return el("div", {}, el("label", {}, "Delivery at " + host, mode), fields, bindControl("delivery/" + host, save));
 }
 
-function removeControl(w, linked = w.product_id) {
-  return bindControl("delete/" + w.id, button(linked ? "Remove" : "Delete"), {
-    question: deleteQuestion("deletePage", w.url), remove: b => removeWatch(b, w) });
+function removeControl(w, linked = w.product_id, beforeConfirm) {
+  const key = "delete/" + w.id;
+  const version = readVersion;
+  const state = feedback.get(key);
+  if (state && state.version !== version) state.confirming = false;
+  const control = bindControl(key, button(linked ? "Remove" : "Delete"), {
+    question: deleteQuestion("deletePage", w.url), beforeConfirm,
+    remove: b => {
+      if (b.isConnected === false || version !== readVersion || !watches.includes(w) || w.review && loadError) return;
+      return removeWatch(b, w);
+    } });
+  feedback.get(key).version = version;
+  return control;
 }
 
-function reviewControls(w, remove) {
+function reviewControls(w, linked = w.product_id) {
   const review = w.review;
-  if (!review) return [];
-  const action = (label, values) => bindControl("review/" + w.id + "/" + label, button(label, async b => {
-    const ok = await perform(b, "editPage", async () => {
-      checked(await db.from("watches").update(values).eq("id", w.id).eq("url", w.url).select("id").single());
-      Object.assign(w, values, { decision: null, review: null });
-      if (values.url) Object.assign(w, { state: null, checked_at: null, restocks: null, identity_fingerprint: values.identity_fingerprint ?? null });
-    });
-    if (ok) { render(); await load(); }
-  }));
-  const controls = [];
-  if (review.versions) {
-    const options = review.versions.filter(v => v.fingerprint);
-    const labels = options.map(identityLabel);
-    options.forEach((v, i) => {
-      const label = labels[i];
-      const duplicate = labels.indexOf(label) !== labels.lastIndexOf(label);
-      if (v.conflictingBarcodes) return controls.push(line(label));
-      controls.push(action(!label || duplicate ? ["Option " + (i + 1), label].filter(Boolean).join(" · ") : label,
-        confirmIdentity(w.url, v)));
-    });
-  } else if (review.moved && URL.canParse(review.moved, w.url)) {
-    const url = new URL(review.moved, w.url);
-    if (url.protocol === "https:" && hostOf(url.href) === hostOf(w.url) && !url.username && !url.password)
-      controls.push(action("Watch the new address", { url: url.href, reader: null }));
-  } else if (review.conflict && review.fingerprint) {
-    const evidence = identityLabel(review);
-    if (evidence) controls.push(line(evidence));
-    if (!review.conflictingBarcodes) controls.push(action("This is the right product", confirmIdentity(w.url, review)));
+  if (!review || w.paused) return [];
+  const product = products.find(p => p.id === w.product_id);
+  const name = product?.name || w.name || "this product";
+  const version = readVersion;
+  const options = review.versions ?? [review];
+  const choices = options.map(option => reviewChoice(product, w, watches, option));
+  const evidence = el("details", { className: "muted" }, el("summary", { textContent: "Listing details" }),
+    line(w.url), ...(product?.barcode ? [line("Expected barcode " + product.barcode)] : []),
+    ...(review.moved ? [line("Destination " + review.moved)] : options.map((v, i) =>
+      line((review.versions ? "Option " + (i + 1) + " · " : "") + identityLabel(v)))),
+    ...(w.published_barcode && !review.barcode ? [line("Last published barcode " + w.published_barcode)] : []),
+    ...(w.decision?.reasons ?? []).map(reason => line(reason)));
+  const panel = el("div", { className: "actions" });
+  const actions = el("div", { className: "actions" });
+  const valid = choices.some(choice => choice.values);
+  const reason = !valid ? choices[0]?.reason || "No version could be identified."
+    : review.moved ? "The shop moved this page." : review.versions ? "Choose the matching version."
+    : "Check the listing against " + name + ".";
+  const warning = [line(reason, "warnline")];
+  const title = review.visibleTitle || review.heading;
+  if (review.conflict && title) warning.push(line("Shop title “" + title + "”", "muted"));
+  if (loadError) return [...warning, line("Refresh failed. Try again above before deciding.", "muted"), evidence];
+  const labels = options.map(v => v.title || v.version || v.heading || v.visibleTitle);
+  const busyKey = "review/" + w.id;
+  // Selection lives only in this rendering of this observation.
+  let selected;
+  const remove = removeControl(w, linked, () => {
+    if (feedback.get(busyKey)?.message?.variant === "working") return false;
+    selected = null;
+    panel.replaceChildren();
+  });
+  const deletion = feedback.get("delete/" + w.id);
+  function choose(source, option, values, label) {
+    if (deletion.confirming || deletion.message?.variant === "working" || feedback.get(busyKey)?.message?.variant === "working") return;
+    const cancel = button("Cancel", () => { selected = null; panel.replaceChildren(); source.focus(); });
+    const confirm = button("Confirm " + name, async b => {
+      if (selected !== b || b.isConnected === false || version !== readVersion || loadError ||
+          !watches.includes(w) || w.review !== review) return;
+      const latest = reviewChoice(product, w, watches, option).values;
+      if (!latest || latest.url !== values.url || latest.identity_fingerprint !== values.identity_fingerprint) return;
+      selected = null;
+      cancel.disabled = true;
+      const ok = await perform(b, "editPage", async () => {
+        checked(await db.from("watches").update(values).eq("id", w.id).eq("url", w.url).select("id").single());
+        Object.assign(w, values, { decision: null, review: null });
+        if (values.url) Object.assign(w, { state: null, checked_at: null, restocks: null, identity_fingerprint: values.identity_fingerprint ?? null });
+      });
+      if (ok) { feedback.delete(busyKey); render(); await load(); }
+      else { selected = b; cancel.disabled = false; b.focus(); }
+    }, "primary");
+    selected = confirm;
+    const question = review.moved ? "Move " + name + " to " + values.url + "?" :
+      "Use “" + label + "” for " + name + "?";
+    panel.replaceChildren(line(question), bindControl(busyKey, confirm), cancel);
+    cancel.focus();
   }
-  if (!review.versions) controls.push(remove);
-  return [el("div", { className: "actions" }, line(shopLine(w) || w.decision.reasons.join(" · "), "warnline"), ...controls)];
+  options.forEach((v, i) => {
+    const { values, reason } = choices[i];
+    const label = !labels[i] || labels.indexOf(labels[i]) !== labels.lastIndexOf(labels[i])
+      ? ["Option " + (i + 1), labels[i]].filter(Boolean).join(" · ") : labels[i];
+    if (!values) {
+      if (valid) actions.append(line(label + " · " + reason, "muted"));
+      return;
+    }
+    const text = review.moved ? "Watch the new address" : review.versions ? label : "This is the right product";
+    actions.append(button(text, b => choose(b, v, values, review.versions || labels[i] ? label : hostOf(w.url))));
+  });
+  actions.append(remove);
+  return [...warning, actions, panel, evidence];
 }
 
 // The browser may suspend timers in the background. Check the live row
 // again on activation, including a link left mounted while editing delivery.
 function offerLink(w, compact) {
-  const target = alertAction(w);
+  const target = alertAction(loadError ? { ...w, decision: null } : w);
   const label = compact ? target?.label.startsWith("Open basket") ? "Open basket" : "Open page" : target?.label;
   const link = external(target?.url ?? w.url, label);
   if (target?.url && target.url !== w.url) link.addEventListener?.("click", () => {
     const latest = watches.find(row => row.id === w.id && row.url === w.url);
-    link.href = latest ? alertAction(latest)?.url ?? w.url : w.url;
+    link.href = !loadError && latest ? alertAction(latest)?.url ?? w.url : w.url;
   });
   return link;
 }
@@ -524,29 +600,29 @@ function watchCard(w, product) {
   const badge = watchStatus(w), status = shopLine(w), problem = alertProblemLine(w);
   const currentOffer = ["buyable", "preorder", "over"].includes(badge[0]);
   const price = w.price == null ? "Price unknown" : (currentOffer || badge[0] !== "stale" && w.decision?.level === "uncertain" ? "" : "Last seen ") + offerPrice(w);
-  const remove = removeControl(w, product);
   const comparison = compareRrp(w.decision?.total, product?.rrp);
+  const gap = pageGap(w.id);
   const detail = el("div", { className: "detail" },
-    ...reviewControls(w, remove),
-    ...(!w.review ? [line(status || (w.paused ? "Checking is paused." : "Waiting for the first check."))] : []),
-    line(range ? "Range watch · first page only · words: “" + w.keywords + "”" : "Reading method: " + readingMethod(w.reader), "muted"),
-    line("Last check: " + (w.checked_at ? formatWhen(w.checked_at) : "never"), "muted"),
+    ...reviewControls(w, product),
+    ...(!w.review || w.paused ? [line(status || (w.paused ? "Checking is paused." : "Waiting for the first check."))] : []),
+    el("details", { className: "muted" }, el("summary", { textContent: "Check details" }),
+      line(range ? "Range watch · first page only · words: “" + w.keywords + "”" : "Reading method: " + readingMethod(w.reader), "muted"),
+      line("Last check: " + (w.checked_at ? formatWhen(w.checked_at) : "never"), "muted"),
+      ...(!gap.includes("Target missed") ? [line("Last 24 hours · " + gap)] : [])),
     ...(!product ? [line("Your limit " + money(w.ceiling))] : []),
     ...(problem ? [line(problem, "warnline")] : []),
     el("div", { className: "actions" }, offerLink(w, true),
       bindControl("pause/" + w.id, button(w.paused ? "Resume" : "Pause", b => updateWatch(b, w))),
       button("History", () => toggleHistory(w)), button("Edit", () => openEditor("watch", product, w)),
-      ...(!w.review || w.review.versions ? [remove] : [])),
+      ...(!w.review || (w.paused && !loadError) ? [removeControl(w, product)] : [])),
     line(w.paused ? "Resume restarts checks and alerts for this page." : "Pause stops checks and alerts for this page until you resume it.", "muted"),
     ...(!range ? [deliveryControl(w, host)] : []),
     ...(histories.has(w.id) ? [historyPanel(w, histories.get(w.id))] : []));
-  const gap = pageGap(w.id);
-  if (!gap.includes("Target missed")) detail.append(line("Last 24 hours · " + gap, "muted"));
   const saved = receipts.get("watch/" + w.id);
   const row = el("details", { className: "watch", open: expanded.has(w.id) },
     el("summary", {}, el("strong", { textContent: host }), range ? " · Range watch " : " ", pill(badge),
       ...(w.automatic ? [" ", el("small", { className: "muted", textContent: "Added automatically" })] : []),
-      ...(range ? [] : [line([price, comparison].filter(Boolean).join(" · "), "muted")]),
+      ...(range || w.review ? [] : [line([price, comparison].filter(Boolean).join(" · "), "muted")]),
       // Keep the row quiet: the wait between checks shows here only when a target was missed.
       ...(gap.includes("Target missed") ? [line("Last 24 hours · " + gap, "muted")] : []),
       ...(saved ? [el("span", { className: "receipt", role: "status", textContent: saved.text })] : [])), detail);
@@ -678,8 +754,10 @@ function foundList(product) {
     return offer;
   });
   if (loadError && !rows.length) offers.push(retryPanel("New finds could not be refreshed.", () => load()));
-  else if (!rows.length) offers.push(line("No new finds. The automatic search runs roughly once a day for this product.", "muted"));
-  return [el("section", { className: "findpanel" }, heading(2, "Found for you"),
+  else if (!rows.length) offers.push(line("No new finds yet.", "muted"));
+  return [el("section", { className: "findpanel" },
+    el("div", { className: "row" }, heading(2, "Found for you"), el("a", { href: "#/shops", textContent: "Open Search list" })),
+    line("Automatic searches are scheduled hourly and can take several runs.", "muted"),
     ...(rows.length ? [line("Watch this adds the page with your price limit. Not this permanently dismisses the listing.", "muted")] : []),
     ...withReceipts("found", offers))];
 }
@@ -700,29 +778,38 @@ function candidateRows(product, f, d, list, offset) {
 function findPanel(product, f) {
   const wordsId = "fw-" + product.id;
   const input = el("input", { id: wordsId, value: f.words, disabled: f.busy, oninput: () => { f.words = input.value; f.dirty = true; } });
-  const search = bindControl("search", button(f.attempted ? "Search again" : "Search", b => runFind(b, product, f), "primary"), { state: f.searchState ||= {}, disabled: f.busy });
+  const searchButton = button(f.attempted ? "Search again" : "Search", b => runFind(b, product, f), "primary");
+  searchButton.id = "search-" + product.id;
+  const search = bindControl("search", searchButton, { state: f.searchState ||= {}, disabled: f.busy });
+  search.className += " findSearch";
   const close = button("Close", () => { finders.delete(product.id); redrawFinder(product); });
   close.disabled = Boolean(f.busy);
   const watchedUrls = watches.filter(w => w.product_id === product.id).map(w => w.url);
-  const groups = (f.shops || []).filter(s => s.searched !== "skipped").map((shop) => {
-    const d = describeShop(shop, watchedUrls);
-    return el("fieldset", { className: "findshop" },
+  const shops = (f.shops || []).map(shop => describeShop(shop, watchedUrls));
+  const groups = shops.filter(d => d.candidates.length).map(d =>
+    el("fieldset", { className: "findshop" },
       el("legend", { textContent: d.host }),
-      ...(d.notice ? [el("div", { className: "muted", textContent: d.notice })] : []),
-      ...candidateRows(product, f, d, d.candidates.filter((c) => !c.close), 0),
-      ...(d.candidates.some((c) => c.close)
-        ? [heading(3, CLOSE_HEADING), ...candidateRows(product, f, d, d.candidates.filter((c) => c.close), 1000)] : []));
-  });
-  const any = (f.shops || []).some(s => s.candidates?.length);
+      ...candidateRows(product, f, d, d.candidates.filter(c => !c.close), 0),
+      ...(d.candidates.some(c => c.close)
+        ? [heading(3, CLOSE_HEADING), ...candidateRows(product, f, d, d.candidates.filter(c => c.close), 1000)] : [])));
+  const addButton = button("Add selected", b => addSelected(b, product, f), "primary");
+  addButton.id = "selected-" + product.id;
+  const selected = groups.length ? [bindControl("selected", addButton, { state: f.selectedState ||= {}, disabled: f.busy })] : [];
+  const details = el("details", { className: "searchDetails" }, el("summary", { textContent: "Shop search details" }),
+    ...(shops.length ? [line(manualSearchProgress(f.shops), "muted")] : []),
+    el("ul", { className: "muted" }, ...shops.map(d =>
+      el("li", {}, el("strong", { textContent: d.host }), " · " + d.notice))));
+  details.dataset.item = "search-details";
   return el("div", { className: "findpanel", role: "region", ariaLabel: "Find shops for " + product.name },
-    el("label", { htmlFor: wordsId, textContent: "Words the listing must contain (abbreviations like UPC and ETB are understood)" }), input,
-    line("Large shops can take several runs. Hourly searches continue the work. Search again later to see more matches.", "muted"),
-    el("div", { className: "actions" }, search, close), ...groups,
-    ...(any ? [bindControl("selected", button("Add selected", b => addSelected(b, product, f), "primary"), { state: f.selectedState ||= {}, disabled: f.busy })] : []));
+    el("label", { htmlFor: wordsId, textContent: "Search words" }), input,
+    el("div", { className: "actions" }, search, close), ...groups, ...selected, ...(shops.length ? [details] : []));
 }
 
-function redrawFinder(product) {
-  if (route.page === "product" && route.id === product.id) renderFinder(product, true);
+function redrawFinder(product, focusId) {
+  if (route.page !== "product" || route.id !== product.id) return;
+  renderFinder(product, true);
+  // A focused action loses focus when it is disabled during the request.
+  if (focusId && document.activeElement === document.body) $(focusId)?.focus({ preventScroll: true });
 }
 
 function renderFinder(product, force = false) {
@@ -746,6 +833,7 @@ function renderFinder(product, force = false) {
 
 async function runFind(source, product, f) {
   if (f.busy) return;
+  const focusId = document.activeElement === source ? source.id : null;
   const words = f.words.trim();
   await perform(source, "search", async () => {
     if (!words) throw new ActionProblem("Enter the words to look for, then search again.");
@@ -760,11 +848,12 @@ async function runFind(source, product, f) {
     return summary;
   });
   f.busy = false;
-  redrawFinder(product);
+  redrawFinder(product, focusId);
 }
 
 async function addSelected(source, product, f) {
   if (f.busy) return;
+  const focusId = document.activeElement === source ? source.id : null;
   const ok = await perform(source, "selected", async () => {
     const current = products.find(p => p.id === product.id);
     if (!current) throw new ActionProblem("This product has been deleted. Return to Products to choose another.");
@@ -777,7 +866,7 @@ async function addSelected(source, product, f) {
   });
   f.busy = false;
   if (ok) await load();
-  redrawFinder(product);
+  redrawFinder(product, focusId);
 }
 
 function entries() {
@@ -797,22 +886,35 @@ function entries() {
 }
 function entryRow(item) {
   const s = item.summary;
-  return el("a", { className: "entry", href: item.href },
+  const lead = s.offer && !s.offer.decision.deliveryKnown;
+  const entry = el("a", { className: "entry", href: item.href },
     el("div", { className: "row" }, el("strong", { textContent: item.name }), pill(s.badge)),
     el("div", { className: "row" },
       el("small", { className: "muted", textContent: [item.priority && "Priority", item.range && "Range watch",
         item.host, s.details].filter(Boolean).join(" · ") }),
-      el("small", { className: s.lastSeen || s.price === null ? "muted" : "", textContent: s.priceLabel })));
+      ...(s.price === null && !s.within ? [] : [el("strong", { className: s.lastSeen ? "muted" : lead ? "lead" : "",
+        textContent: s.priceLabel })])));
+  const row = el("div", { className: "listing" }, entry);
+  row.dataset.item = item.href;
+  if (s.offer && !loadError) {
+    const link = offerLink(s.offer, false);
+    link.className = "offer";
+    row.append(link);
+  }
+  return row;
 }
 function renderProducts(background) {
   const { linked, others } = entries();
   const all = collectionGroups(linked);
   if (collection !== undefined && !all.some(([key]) => key === collection)) collection = undefined;
-  const visible = collectionGroups(linked, collection, query);
-  const needs = needsYou([...linked, ...others]);
-  replaceRegion("needs", () => needs.length ? [el("section", { className: "group" }, heading(2, "Needs you"),
-    el("div", { className: "rows" }, ...needs.map(entryRow)))] : linked.length || others.length
-      ? [el("section", { className: "group" }, heading(2, "Needs you"), line(loadError || "Nothing needs your attention right now.", "muted"))] : [], background);
+  $("filterLabel").textContent = ["Search and filter", collection === undefined ? "" : collection ?? "Unsorted", query.trim()].filter(Boolean).join(" · ");
+  const matches = collectionGroups(linked, collection, query).flatMap(([, items]) => items);
+  const otherMatches = collection === undefined ? others.filter(w => [w.name, w.host].some(value => matchesProduct(value, query))) : [];
+  const needs = needsYou([...matches, ...otherMatches]);
+  const remaining = item => !needs.includes(item);
+  const visible = collectionGroups(matches.filter(remaining));
+  replaceRegion("needs", () => needs.length ? [el("section", { className: "group" }, heading(2, "Offers and checks"),
+    el("div", { className: "rows" }, ...needs.map(entryRow)))] : [], background);
   replaceRegion("filters", () => [undefined, ...all.map(([key]) => key)].map(key => {
     const b = button(key === undefined ? "All" : key ?? "Unsorted", () => {
       collection = key;
@@ -824,11 +926,11 @@ function renderProducts(background) {
   }), background);
   replaceRegion("productList", () => visible.length ? visible.map(([key, items]) => el("section", { className: "group" },
     heading(2, key ?? "Unsorted"), el("div", { className: "rows" }, ...items.map(entryRow))))
-    : [line(linked.length ? "No matching products. Try another name or collection." : "No products yet. Choose New product to add your first one.", "muted")], background);
-  const otherResults = others.filter(w => [w.name, w.host].some(value => matchesProduct(value, query)));
+    : matches.length ? [] : [line(linked.length ? "No matching products. Try another name or collection." : "No products yet. Choose New product to add your first one.", "muted")], background);
+  const otherResults = otherMatches.filter(remaining);
   $("otherGroup").hidden = collection !== undefined;
   replaceRegion("otherList", () => otherResults.length ? [el("div", { className: "rows" }, ...otherResults.map(entryRow))]
-    : [line(others.length ? "No matching other watches. Try another name." : "No other watches. Use Add other watch for a standalone page or range.", "muted")], background);
+    : otherMatches.length ? [] : [line(others.length ? "No matching other watches. Try another name." : "No other watches. Use Add other watch for a standalone page or range.", "muted")], background);
   mountDraft("newProductSlot", "product");
   mountDraft("otherSlot", "watch");
 }
@@ -852,27 +954,30 @@ function productHeader(p, pages) {
     if (ok) await load();
   } });
   priority.setAttribute("aria-describedby", "priorityHelp");
-  const unknown = new Set(pages.filter(w => w.kind !== "range" && w.delivery == null).map(w => hostOf(w.url)));
-  return el("div", { className: "card" }, line(p.collection || "Unsorted", "muted"), heading(1, p.name),
+  const unknown = new Set(pages.filter(w => !w.paused && w.kind !== "range" && w.delivery == null).map(w => hostOf(w.url)));
+  const card = el("div", { className: "card" }, line(p.collection || "Unsorted", "muted"), heading(1, p.name),
     ...withReceipts("created", []),
     line(watchingSummary(pages)), line(productLimit(p.ceiling, p.rrp)),
     ...(unknown.size ? [line("Delivery not confirmed at " + unknown.size + (unknown.size === 1 ? " shop." : " shops."), "muted")] : []),
-    bindControl("priority", priority, { label: "Check every minute" }),
-    el("p", { id: "priorityHelp", className: "muted", textContent: "When selected, product pages are checked every minute. Other pages and ranges are checked every 5 minutes." }),
-    line(p.auto_searched_at ? "Last automatic search: " + formatWhen(p.auto_searched_at) : "No automatic search yet.", "muted"),
-    el("div", { className: "actions" }, button("Edit product", () => openEditor("product", p)), bindControl("deleteProduct", button("Delete product"), {
-      question: deleteQuestion("deleteProduct", p.name, pages.length),
-      remove: async b => {
-        const view = receipts;
-        if (await perform(b, "deleteProduct", async () => { checked(await db.from("products").delete().eq("id", p.id)); })) {
-          products = products.filter(row => row.id !== p.id);
-          watches = watches.filter(row => row.product_id !== p.id);
-          finds = finds.filter(row => row.product_id !== p.id);
-          if (view === receipts) { remember("deleted", p.id, b); focusHeading = true; render(); }
-          await load();
+    el("details", {}, el("summary", { id: "productSettings", textContent: p.priority ? "Product settings · Priority" : "Product settings" }),
+      bindControl("priority", priority, { label: "Check every minute" }),
+      el("p", { id: "priorityHelp", className: "muted", textContent: "When selected, product pages are checked every minute. Other pages and ranges are checked every 5 minutes." }),
+      line(p.auto_searched_at ? "Last automatic search: " + formatWhen(p.auto_searched_at) : "No automatic search yet.", "muted"),
+      el("div", { className: "actions" }, button("Edit product", () => openEditor("product", p)), bindControl("deleteProduct", button("Delete product"), {
+        question: deleteQuestion("deleteProduct", p.name, pages.length),
+        remove: async b => {
+          const view = receipts;
+          if (await perform(b, "deleteProduct", async () => { checked(await db.from("products").delete().eq("id", p.id)); })) {
+            products = products.filter(row => row.id !== p.id);
+            watches = watches.filter(row => row.product_id !== p.id);
+            finds = finds.filter(row => row.product_id !== p.id);
+            if (view === receipts) { remember("deleted", p.id, b); focusHeading = true; render(); }
+            await load();
+          }
         }
-      }
-    })));
+      }))));
+  card.dataset.item = p.id;
+  return card;
 }
 function renderDetail(background) {
   const p = route.page === "product" ? products.find(p => p.id === route.id) : null;
@@ -904,7 +1009,7 @@ function renderDetail(background) {
     });
     launch.id = "findShops";
     return [button("Add shop page", () => openEditor("watch", p), "primary"), launch,
-      line("Add shop page watches one address for stock. Find shops searches your Search list for matching listings.", "muted")];
+      ...(!pages.length ? [line("Add one address or search your Search list for matching listings.", "muted")] : [])];
   }, background);
   mountDraft("editorSlot", "watch");
   renderFinder(p);
@@ -931,14 +1036,15 @@ function render(background = false) {
     if (a.hash === "#/" + place) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  $("healthNav").textContent = warning ? "Health: needs attention" : "Health";
+  $("healthNav").setAttribute("aria-label", warning ? "Health: needs attention" : "Health");
   $("healthNav").classList.toggle("attention", warning);
   $("statusBar").classList.toggle("warning", warning);
   if (warning) $("summary").setAttribute("role", "alert"); else $("summary").removeAttribute("role");
   let bar = lastUpdate ? status.text : "Loading…";
   if (loadError) bar = [lastUpdate && status.warning && status.text, loadError].filter(Boolean).join(" ");
   if ($("barText").textContent !== bar) $("barText").textContent = bar;
-  $("healthLink").hidden = !warning;
+  $("healthLink").hidden = !warning || place === "health";
+  $("healthLink").textContent = watches.some(w => w.review && !w.paused) ? "Review pages" : "View Health";
   $("updated").textContent = lastUpdate ? "Data last updated " + formatWhen(lastUpdate) : "";
   const screen = detail ? "detail" : place;
   // Hidden screens must never retain a previous basket URL.
@@ -946,6 +1052,7 @@ function render(background = false) {
     $("watchList").replaceChildren();
     $("productAlerts").replaceChildren();
   }
+  if (detail || place !== "products" || !lastUpdate) $("needs").replaceChildren();
   if (place !== "health" || !lastUpdate) $("reviewPages").replaceChildren();
   if (place !== "alerts" || !lastUpdate) $("currentAlerts").replaceChildren();
   for (const id of ["products", "detail", "alerts", "shops", "health"]) {
@@ -963,7 +1070,7 @@ function render(background = false) {
     $("reads").textContent = lastUpdate ? c.ok + " pages read OK · " + c.decisions + (c.decisions === 1 ? " needs your decision · " : " need your decision · ") + c.failed + " failed · " + c.overdue + " overdue · " + c.unchecked + " not checked yet" : "";
     replaceRegion("reviewPages", () => lastUpdate ? watches.filter(w => !w.paused && w.review).map(w => {
       const row = el("section", { className: "group" },
-        el("h3", {}, external(w.url, w.name + " at " + hostOf(w.url))), ...reviewControls(w, removeControl(w)));
+        el("h3", {}, external(w.url, w.name + " at " + hostOf(w.url))), ...reviewControls(w));
       row.dataset.item = w.id;
       return row;
     }) : [], background);
@@ -1301,7 +1408,8 @@ async function loadShops(background = false) {
     const row = el("div", { className: "shop" },
       el("div", { className: "row" }, el("span", { className: "name", textContent: s.display_name ? s.display_name + " (" + s.host + ")" : s.host }),
         bindControl("remove/" + s.host, button("Remove"), { question: deleteQuestion("removeShop", s.host), remove })),
-      line(lastShopSearch(s), "muted"));
+      el("details", {}, el("summary", { id: "status-" + s.host, textContent: savedShopSearchLabel(s) }),
+        ...lastShopSearch(s).map(text => line(text, "muted"))));
     row.dataset.item = s.host;
     return row;
   }) : [line("Your Search list is empty. Add a shop address above to include it in searches.")]), background);
